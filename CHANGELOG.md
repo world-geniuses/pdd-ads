@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4 — 2026-11-28
+
+- 修正默认 handOff 导致控制权被交给用户：默认保持 agent 控制，不 handOff。
+- 仅 keepOpen:"user" 才 handOff；keepOpen:false 才 finish。
+
 ## 0.4.3 — 2026-11-28
 
 - 固定 space：`pdd-ads-<店铺>`，默认 keepOpen，结束用 handOff。
