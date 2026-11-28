@@ -51,3 +51,12 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 
 - 只读，不点击提交/保存/暂停/改价。
 - 页面登录失效返回 `failed`，让用户登录后重跑。
+
+## 多店铺约定
+
+- 一个 `profile` 只对应一个店铺，`profile` 是唯一身份。
+- `shop` 只用于展示和账本/产物目录，不用于定位登录态。
+- 配置必须显式给 `{ shop, profile }`，不按店铺名猜 profile。
+- 登录、space、操作都按 profile 隔离。
+- profile 缺失/失效 → `shop_not_logged_in` / `login_required`，不自动映射。
+- 账本/产物路径按 shop 分：`<root>/<shop>/...`。
