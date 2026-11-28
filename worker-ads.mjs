@@ -93,7 +93,7 @@ function parsePlans(rows){
   const text=String(r.text||"").replace(/\s+/g," ").trim();
   const goodsId=(text.match(/商品 ID：(\d+)/)||[])[1]||null;
   const title=text.split("商品 ID：")[0].split(/	| {2,}/).map(x=>x.trim()).filter(Boolean).pop()||null;
-  const status=["推广受限","推广中","手动暂停","暂停","审核驳回","已删除","余额不足","到达日限额"].find(x=>text.includes(x))||"未知";
+  const status=["审核中","审核通过","推广受限","推广中","手动暂停","暂停","审核驳回","已删除","余额不足","到达日限额"].find(x=>text.includes(x))||"未知";
   const budget=(text.match(/预算日限额\s*：?\s*([^\s]+(?:\s*元)?|不限)/)||[])[1]||null;
   const roi=(text.match(/净目标投产比\s*：?\s*([\d.]+)/)||[])[1]||null;
   const metrics={};
@@ -204,6 +204,21 @@ try{
    const pm=requested>max?(roiEditor?.errors?.high||[]).join(" "):requested<min?(roiEditor?.errors?.low||[]).join(" "):(roiEditor?.error||"超出范围");
    const message=`你要求 ROI ${requested}，平台限制为 ${min}~${max}。平台原文：${pm}。请选择：${opts.map(x=>`${x.roi}${x.label?`(${x.label})`:""}${x.exposure?` 预计曝光 ${x.exposure}`:""}`).join("；")}`;
    await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},constraint:{min,max},platformMessage:pm,options:opts,roiEditor,message,willCreate:false});
+  } else if(JOB.confirmCreate===true){
+   const before={goodsId:JOB.goodsId,budget:(prod?.text.match(/预算日限额\s*(不限|[\d.,]+\s*元)/)||[])[1]||null,roi:requested,fastStart:JOB.fastStart};
+   await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);if(!i)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));},requested);
+   await page.waitForTimeout(500);
+   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="确定").pop();if(b)b.click();});
+   await page.waitForTimeout(1200);
+   const clicked=await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&/^开启推广/.test(t(e))).pop();if(b){b.click();return true;}return false;});
+   await page.waitForTimeout(4000);
+   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&/^(确认开启|确定|确认)$/.test(t(e))).pop();if(b)b.click();});
+   await page.waitForTimeout(8000);
+   await page.goto(urlFor("plan-list"),{timeout:60000}).catch(()=>{});
+   await page.waitForTimeout(6000);
+   const rows=await collectPlanRows(page); const plans=parsePlans(rows);
+   const hit=plans.find(x=>x.goodsId===String(JOB.goodsId))||null;
+   await write({status:hit?"done":"unknown",mode:"plan-create",operation:"plan-create",created:!!hit,clicked,before,after:hit,requested:{roi:requested,fastStart:JOB.fastStart},planCount:plans.length,message:hit?`已创建并回读：${JOB.goodsId} ${hit.status}`:`点击开启后未在列表回读到 ${JOB.goodsId}，请人工核实`});
   } else {
    await write({status:"done",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
   }

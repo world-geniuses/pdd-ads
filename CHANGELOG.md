@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.7 — 2026-11-28
+
+- plan-create 支持 confirmCreate:true 真实创建，创建后回读列表和详情。
+- 状态枚举补 审核中/审核通过/推广中。
+- 实测创建 <商品ID-D>：adId <adId-D>，预算不限，ROI 4.00，fastStart=false，状态推广中，计划数 12→13。
+
 ## 0.4.6 — 2026-11-28
 
 - fastStart:false 真实切换：关闭 ROI 弹层→重开→点开关→确定关闭→重读。
