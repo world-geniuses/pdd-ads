@@ -1,0 +1,44 @@
+---
+name: pdd-ads
+description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pinduoduo.com，读取账户概况、推广计划列表、商品推广报表，输出余额/花费/ROI/成交/异常诊断；默认只读，不改预算、不改出价、不新建计划。Use when 用户要看拼多多推广数据、推广计划、花费/ROI，或诊断低出价、暂停、预算不足。Negative：不自动改预算/出价、不暂停/恢复、不新建计划、不代登录。
+---
+
+# pdd-ads — 拼多多推广投放（只读）
+
+## 前置
+
+- Windows + ego-browser + Node.js
+- 店铺 profile 已登录
+- 配置 `shops`（shop + profile）
+
+## 模式
+
+- `account-overview`：账户余额、今日花费、推广中/暂停/驳回
+- `plan-list`：推广计划列表与页面数据
+- `report`：商品推广报表，需 `from`/`to`
+- `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
+
+## 用法
+
+```bash
+node run.mjs ads-config.json
+```
+
+```json
+{
+  "mode": "account-overview",
+  "root": "D:/ads-output",
+  "shops": [{ "shop": "<店铺>", "profile": "<profile>" }]
+}
+```
+
+report 额外给 `from`/`to`（YYYY-MM-DD）。
+
+## 输出
+
+`<root>/_runs/<runId>/<店铺>.json` + `report.json`。
+
+## 安全边界
+
+- 只读，不点击提交/保存/暂停/改价。
+- 页面登录失效返回 `failed`，让用户登录后重跑。

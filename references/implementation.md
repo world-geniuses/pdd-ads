@@ -1,0 +1,9 @@
+# 实现
+
+- `run.mjs`：读配置、串行 spawn ego worker、汇总 report。
+- `worker-ads.mjs`：找 profile space，打开推广后台，读 body/links/buttons/tables。
+- URL：
+  - 概况 `https://yingxiao.pinduoduo.com/mains/promotionOverview`
+  - 计划 `https://yingxiao.pinduoduo.com/goods/promotion/list`
+  - 报表 `https://yingxiao.pinduoduo.com/goods/report/promotion/overView`
+- 只读，不点击保存/提交/暂停/改价。

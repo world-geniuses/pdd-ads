@@ -1,0 +1,7 @@
+{
+  "mode": "account-overview",
+  "root": "D:/ads-output",
+  "shops": [
+    { "shop": "<店铺>", "profile": "<profile>" }
+  ]
+}

@@ -1,0 +1,42 @@
+import fs from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import os from "node:os";
+import path from "node:path";
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
+const CFG_PATH=process.argv[2];
+if(!CFG_PATH){console.error("用法: node run.mjs <config.json>");process.exit(2);}
+const CFG=JSON.parse(await fs.readFile(CFG_PATH,"utf8"));
+const HOME=os.homedir(), SELF_DIR=path.dirname(fileURLToPath(import.meta.url));
+const WORKER=path.join(SELF_DIR,"worker-ads.mjs").replaceAll("\\","/");
+function findEgo(){for(const c of [path.join(HOME,".local","share","ego","active_version_dir","ego-browser.exe"),path.join(HOME,".local","bin","ego-browser.exe")])if(existsSync(c))return c;return "ego-browser";}
+const EGO=String(CFG.ego||process.env.PDD_EGO_BROWSER||findEgo()).replaceAll("\\","/");
+const ROOT=String(CFG.root||process.env.PDD_ADS_ROOT||path.join(process.cwd(),"ads-output")).replaceAll("\\","/").replace(/\/$/,"");
+const MODE=String(CFG.mode||"account-overview");
+const RUN_ID=CFG.runId||"ads-"+stamp, RUN_DIR=ROOT+"/_runs/"+RUN_ID;
+const shops=(CFG.shops||[]).map(s=>typeof s==="string"?{shop:s}:s).filter(s=>s&&s.shop);
+if(!shops.length){console.error("shops_missing: config 需要 shops");process.exit(3);}
+await fs.mkdir(RUN_DIR,{recursive:true});
+const done=[];
+for(let i=0;i<shops.length;i++){
+ const s=shops[i], resultPath=RUN_DIR+"/"+s.shop+".json";
+ const job={shop:s.shop,profile:s.profile||"",mode:MODE,from:CFG.from||"",to:CFG.to||"",resultPath,keepOpen:CFG.keepOpen===true};
+ const wrapper=RUN_DIR+"/job-"+i+".mjs";
+ await fs.writeFile(wrapper,"globalThis.__JOB = "+JSON.stringify(job)+";\nawait import('file:///"+WORKER+"');","utf8");
+ const t0=Date.now();
+ const child=spawn(EGO,["nodejs","-e","await import('file:///"+wrapper.replaceAll("\\","/")+"')"],{stdio:"ignore",windowsHide:true});
+ const timer=setTimeout(()=>{try{child.kill();}catch{}},Number(CFG.jobTimeoutSec||180)*1000);
+ await new Promise(r=>child.on("exit",r)); clearTimeout(timer);
+ let result=null; for(let k=0;k<15&&!result;k++){try{result=JSON.parse(await fs.readFile(resultPath,"utf8"));}catch{await sleep(300);}}
+ if(!result)result={status:"failed",error:"no_result_file"};
+ const wallSec=Number(((Date.now()-t0)/1000).toFixed(1));
+ done.push({shop:s.shop,wallSec,...result});
+ console.log("DONE "+s.shop+" status="+(result.status||"?")+" wall="+wallSec+"s"+(result.error?" err="+result.error:""));
+}
+const report={runId:RUN_ID,mode:MODE,root:ROOT,stores:done};
+await fs.writeFile(RUN_DIR+"/report.json",JSON.stringify(report,null,1),"utf8");
+console.log("REPORT="+RUN_DIR+"/report.json");
+if(done.some(s=>s.status==="needs"||s.status==="needs_user_input"||s.status==="needs_user_action"))process.exit(4);
+if(done.some(s=>s.status==="failed"))process.exit(5);
