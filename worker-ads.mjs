@@ -223,8 +223,8 @@ try{
   const opened=await page.evaluate((gid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const tr=[...document.querySelectorAll("tr,[role=row]")].find(x=>t(x).includes(gid));if(!tr)return false;const b=tr.querySelector("[data-testid=editBudget1],[class*=DayLimitPop_triggerNode]");if(b){b.click();return true;}return false;},JOB.goodsId);
   if(!opened)throw new Error("budget_editor_not_found");
   await page.waitForTimeout(1500);
-  const current=await page.evaluate(()=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="不限"||x.offsetParent&&x.value==="不限");return i?i.value:null;});
-  const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&(x.placeholder==="不限"||x.value==="不限"));if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.budget);
+  const current=await page.evaluate(()=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));return i?i.value:null;});
+  const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.budget);
   await page.waitForTimeout(500);
   await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
   await page.waitForTimeout(6000);
