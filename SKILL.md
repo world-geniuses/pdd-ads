@@ -14,7 +14,7 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 ## 模式
 
 - `account-overview`：账户余额、今日花费、推广中/暂停/驳回
-- `plan-list`：推广计划列表与页面数据
+- `plan-list`：逐计划结构化，返回 `plans[]`（商品ID/标题/状态/预算/ROI + 33 个指标）和 `countMatch`
 - `report`：商品推广报表，需 `from`/`to`
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
 
@@ -36,7 +36,7 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。
 
 ## 输出
 
-`<root>/_runs/<runId>/<店铺>.json` + `report.json`。
+`<root>/_runs/<runId>/<店铺>.json` + `report.json`。plan-list 的 `plans[]` 含逐计划全字段。
 
 ## 安全边界
 
