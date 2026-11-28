@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.14 — 2026-11-28
+
+- plan-create 增加已有推广拦截：推广中/暂停/审核中等返回 blocked already_promoted。
+- plan-budget/plan-roi 增加“请求值是否真正生效”校验，不生效返回 failed。
+- 实测预算 0：budget_not_applied，预算仍 500.00 元，未写成功。
+
 ## 0.4.13 — 2026-11-28
 
 - 接入统一商品账本：写操作必须 ledgerRoot，写 商品档案.json / 操作记录.jsonl / 商品历史.md / 商品索引.json。
