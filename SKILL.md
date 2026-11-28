@@ -29,7 +29,7 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 node run-batch.mjs batch.json
 ```
 
-`goodsIds` 逐条创建；失败即停，默认每条间隔 15 秒。
+`goodsIds` 先全量预检，全部通过后逐条创建；预检失败不写，创建失败即停，默认每条间隔 15 秒。
 
 ## 用法
 

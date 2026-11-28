@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.18 — 2026-11-28
+
+- plan-list 自动提取 adId（adStatusSwitch-<adId>）。
+- run-batch 改为先全量预检，全部通过才写；预检失败 writesStarted=false。
+- 批量报告增加 succeeded/failed/notRun，区分预检失败与创建部分成功。
+- 实测三商品批量：第一条 already_promoted，后两条 notRun，未写。
+
 ## 0.4.17 — 2026-11-28
 
 - plan-create 支持 budget 参数，创建前设置日预算（不再忽略成页面默认不限）。

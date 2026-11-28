@@ -110,7 +110,7 @@ async function collectPlanRows(pg){
   const rows=await pg.evaluate(()=>{
    const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
    const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
-   return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt)})).filter(r=>/商品 ID：\d+/.test(r.text));
+   return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt),switchId:(tr.querySelector("[data-testid^=adStatusSwitch]")||{}).getAttribute?tr.querySelector("[data-testid^=adStatusSwitch]").getAttribute("data-testid"):null})).filter(r=>/商品 ID：\d+/.test(r.text));
   });
   let added=false;
   for(const r of rows){const id=(r.text.match(/商品 ID：(\d+)/)||[])[1];if(id&&!map.has(id)){map.set(id,r);added=true;}}
@@ -133,7 +133,8 @@ function parsePlans(rows){
   const roi=(text.match(/净目标投产比\s*：?\s*([\d.]+)/)||[])[1]||null;
   const metrics={};
   PLAN_METRICS.forEach((name,i)=>{metrics[name]=(r.cells||[])[5+i]||null;});
-  return {goodsId,title,status,budget,roi,metrics,cells:r.cells||[],text};
+  const adId=r.switchId?String(r.switchId).replace("adStatusSwitch-",""):null;
+  return {goodsId,adId,title,status,budget,roi,metrics,cells:r.cells||[],text};
  }).filter(x=>x.goodsId);
 }
 
@@ -356,7 +357,7 @@ try{
    links:[...document.querySelectorAll("a")].filter(vis).map(a=>({text:txt(a),href:a.href})).filter(x=>x.href),
    buttons:[...document.querySelectorAll("button,[role=button]")].filter(vis).map(txt).filter(Boolean),
    tables:[...document.querySelectorAll("table")].filter(vis).map(t=>txt(t)),
-   planRows:[...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt)})).filter(r=>/商品 ID：\d+/.test(r.text))};
+   planRows:[...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt),switchId:(tr.querySelector("[data-testid^=adStatusSwitch]")||{}).getAttribute?tr.querySelector("[data-testid^=adStatusSwitch]").getAttribute("data-testid"):null})).filter(r=>/商品 ID：\d+/.test(r.text))};
  });
  const metrics=parse(data.body);
  const collected=JOB.mode==="plan-list"?await collectPlanRows(page):(data.planRows||[]);

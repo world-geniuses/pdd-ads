@@ -12,26 +12,45 @@ const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
 const ROOT=String(CFG.root||process.env.PDD_ADS_ROOT||path.join(process.cwd(),"ads-output"));
 const ids=(CFG.goodsIds||[]).map(String);
 if(!ids.length){console.error("goodsIds_missing");process.exit(3);}
-const batchDir=ROOT+"/_runs/batch-"+stamp; await fs.mkdir(batchDir,{recursive:true});
-const results=[];
-for(let i=0;i<ids.length;i++){
- const id=ids[i], runId="ads-batch-"+stamp+"-"+i;
- const sub={...CFG,mode:"plan-create",goodsId:id,goodsIds:undefined,runId,confirmCreate:CFG.confirmCreate===true};
- delete sub.goodsIds;
- const cfg=batchDir+"/"+id+".json"; await fs.writeFile(cfg,JSON.stringify(sub,null,1),"utf8");
+const batchDir=path.join(ROOT,"_runs","batch-"+stamp); await fs.mkdir(batchDir,{recursive:true});
+async function runOne(id,confirmCreate,phase,idx){
+ const runId="ads-batch-"+stamp+"-"+phase+"-"+idx;
+ const sub={...CFG,mode:"plan-create",goodsId:id,runId,confirmCreate}; delete sub.goodsIds;
+ const cfg=path.join(batchDir,phase+"-"+id+".json"); await fs.writeFile(cfg,JSON.stringify(sub,null,1),"utf8");
  const child=spawn(process.execPath,[RUN,cfg],{stdio:"inherit",windowsHide:true});
  await new Promise(r=>child.on("exit",r));
- const reportPath=ROOT+"/_runs/"+runId+"/report.json";
+ const reportPath=path.join(ROOT,"_runs",runId,"report.json");
  let s=null; try{s=JSON.parse(await fs.readFile(reportPath,"utf8")).stores[0];}catch{}
- const r=s?{goodsId:id,status:s.status,created:!!s.created,error:s.error||null,after:s.after||null,message:s.message||null}:{goodsId:id,status:"failed",error:"no_report"};
- results.push(r);
+ return s?{goodsId:id,status:s.status,created:!!s.created,error:s.error||null,after:s.after||null,message:s.message||null}:{goodsId:id,status:"failed",created:false,error:"no_report",after:null,message:null};
+}
+const pre=[];
+let preOk=true;
+for(let i=0;i<ids.length;i++){
+ const r=await runOne(ids[i],false,"preflight",i); pre.push(r);
+ console.log("PREFLIGHT_ITEM="+JSON.stringify(r));
+ if(!(r.status==="done"&&!r.created)){preOk=false;break;}
+ if(i<ids.length-1)await sleep(Number(CFG.preflightDelaySec||2)*1000);
+}
+if(!preOk){
+ const failed=pre[pre.length-1];
+ const final={batchId:"batch-"+stamp,requested:ids,writesStarted:false,preflight:{ok:false,results:pre},results:[],succeeded:[],failed:[{...failed,phase:"preflight"}],notRun:ids.filter(x=>x!==failed.goodsId&&!pre.some(p=>p.goodsId===x)),ok:false};
+ await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8");
+ console.log("BATCH_REPORT="+path.join(batchDir,"batch-report.json"));
+ console.log("BATCH_RESULT_JSON="+JSON.stringify(final));
+ process.exit(failed.status==="blocked"||failed.status==="needs_user_decision"?4:5);
+}
+const results=[];
+let ok=true;
+for(let i=0;i<ids.length;i++){
+ const r=await runOne(ids[i],true,"create",i); results.push(r);
  console.log("BATCH_ITEM="+JSON.stringify(r));
- if(!(s&&s.status==="done"&&s.created))break;
+ if(!(r.status==="done"&&r.created)){ok=false;break;}
  if(i<ids.length-1)await sleep(Number(CFG.batchDelaySec||15)*1000);
 }
-const doneIds=new Set(results.map(x=>x.goodsId));
-const final={batchId:"batch-"+stamp,requested:ids,results,notRun:ids.filter(x=>!doneIds.has(x)),ok:results.length===ids.length&&results.every(x=>x.status==="done"&&x.created)};
-await fs.writeFile(batchDir+"/batch-report.json",JSON.stringify(final,null,1),"utf8");
-console.log("BATCH_REPORT="+batchDir+"/batch-report.json");
+const succeeded=results.filter(x=>x.created);
+const failed=results.filter(x=>!x.created);
+const final={batchId:"batch-"+stamp,requested:ids,writesStarted:true,preflight:{ok:true,results:pre},results,succeeded,failed:failed.map(x=>({...x,phase:"create"})),notRun:ids.filter(x=>!results.some(r=>r.goodsId===x)),ok:ok&&succeeded.length===ids.length};
+await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8");
+console.log("BATCH_REPORT="+path.join(batchDir,"batch-report.json"));
 console.log("BATCH_RESULT_JSON="+JSON.stringify(final));
-process.exit(final.ok?0:(results.some(x=>x.status==="blocked"||x.status==="needs_user_decision")?4:5));
+process.exit(final.ok?0:(failed.some(x=>x.status==="blocked"||x.status==="needs_user_decision")?4:5));
