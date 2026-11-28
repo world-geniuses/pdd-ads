@@ -38,7 +38,7 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 
 ## 输出
 
-`<root>/_runs/<runId>/<店铺>.json` + `report.json`。plan-list 的 `plans[]` 含逐计划全字段。
+`<root>/_runs/<runId>/<店铺>.json` + `report.json`；CLI 同时输出完整 `RESULT_JSON=`，不截断。plan-list 的 `plans[]` 含逐计划全字段。
 
 ## 安全边界
 

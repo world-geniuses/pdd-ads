@@ -62,7 +62,7 @@ async function collectPlanRows(pg){
   const rows=await pg.evaluate(()=>{
    const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
    const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
-   return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr).slice(0,4000),cells:[...tr.querySelectorAll("td,th")].map(txt).slice(0,50)})).filter(r=>/商品 ID：\d+/.test(r.text)).slice(0,300);
+   return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt)})).filter(r=>/商品 ID：\d+/.test(r.text));
   });
   let added=false;
   for(const r of rows){const id=(r.text.match(/商品 ID：(\d+)/)||[])[1];if(id&&!map.has(id)){map.set(id,r);added=true;}}
@@ -85,7 +85,7 @@ function parsePlans(rows){
   const roi=(text.match(/净目标投产比\s*：?\s*([\d.]+)/)||[])[1]||null;
   const metrics={};
   PLAN_METRICS.forEach((name,i)=>{metrics[name]=(r.cells||[])[5+i]||null;});
-  return {goodsId,title,status,budget,roi,metrics,cells:r.cells||[],text:text.slice(0,1000)};
+  return {goodsId,title,status,budget,roi,metrics,cells:r.cells||[],text};
  }).filter(x=>x.goodsId);
 }
 
@@ -112,8 +112,8 @@ async function readDrawer(pg){
   const label=[...document.querySelectorAll("*")].find(e=>vis(e)&&!e.children.length&&txt(e)==="推广详情");
   let el=label;
   for(let i=0;i<10&&el;i++){const x=txt(el);if(x.includes("基本信息")&&x.includes("操作记录"))break;el=el.parentElement;}
-  const drawer=el?txt(el):(document.body.innerText||"").slice(-12000);
-  return {url:location.href,body:(document.body.innerText||"").slice(-12000),drawer,buttons:[...document.querySelectorAll("button,[role=button]")].filter(vis).map(txt).filter(Boolean).slice(0,60)};
+  const drawer=el?txt(el):(document.body.innerText||"");
+  return {url:location.href,body:(document.body.innerText||""),drawer,buttons:[...document.querySelectorAll("button,[role=button]")].filter(vis).map(txt).filter(Boolean)};
  });
 }
 function parseDetail(d){
@@ -121,15 +121,15 @@ function parseDetail(d){
  const st=(b.match(/基本信息\s+(推广中|推广受限|手动暂停|审核驳回|余额不足|到达日限额)/)||[])[1]||null;
  const tm=b.match(/基本信息\s+(?:推广中|推广受限|手动暂停|审核驳回|余额不足|到达日限额)\s+(.+?)\s+商品 ID：(\d+)/);
  const line=(re)=>{const m=b.match(re);return m?m[1]:null;};
- return {adId:(String(d.url||"").match(/adId=(\d+)/)||[])[1]||null,title:tm?tm[1]:null,goodsId:tm?tm[2]:line(/商品 ID：(\d+)/),category:line(/分类：(.+?)\s+拼单价/),price:line(/拼单价：([\d.]+\s*元)/),budget:line(/预算日限额 \(元\)\s*(不限|[\d.,]+\s*元)/),roi:line(/净目标投产比[\s\S]*?\s([\d.]+)\s+数据总览/),status:st,basic:b.slice(0,1200)};
+ return {adId:(String(d.url||"").match(/adId=(\d+)/)||[])[1]||null,title:tm?tm[1]:null,goodsId:tm?tm[2]:line(/商品 ID：(\d+)/),category:line(/分类：(.+?)\s+拼单价/),price:line(/拼单价：([\d.]+\s*元)/),budget:line(/预算日限额 \(元\)\s*(不限|[\d.,]+\s*元)/),roi:line(/净目标投产比[\s\S]*?\s([\d.]+)\s+数据总览/),status:st,basic:b};
 }
 function parse(body){
  const num=(re)=>{const m=body.match(re);return m?m[1]:null;};
  const findings=[];
  for(const line of body.split(/\n+/).map(x=>x.trim()).filter(Boolean)){
-  if(/个推广.*(出价过低|手动暂停|预算不足)|余额不足|到达日限额/.test(line) && !/^(余额不足|到达日限额|审核驳回)$/.test(line))findings.push(line.slice(0,200));
+  if(/个推广.*(出价过低|手动暂停|预算不足)|余额不足|到达日限额/.test(line) && !/^(余额不足|到达日限额|审核驳回)$/.test(line))findings.push(line);
  }
- return {balance:num(/总余额 \(元\)\s*([\d,]+\.?\d*)/),todaySpend:num(/今日花费 \(元\)\s*([\d,]+\.?\d*)/),active:num(/推广中\s*(\d+)/),paused:num(/手动暂停\s*(\d+)/),rejected:num(/审核驳回\s*(\d+)/),spend:num(/成交花费\(元\)\s*([\d,]+\.?\d*)/),netRevenue:num(/净交易额\(元\)\s*([\d,]+\.?\d*)/),netRoi:num(/净实际投产比\s*([\d.]+)/),netOrders:num(/净成交笔数\s*(\d+)/),findings:findings.slice(0,20)};
+ return {balance:num(/总余额 \(元\)\s*([\d,]+\.?\d*)/),todaySpend:num(/今日花费 \(元\)\s*([\d,]+\.?\d*)/),active:num(/推广中\s*(\d+)/),paused:num(/手动暂停\s*(\d+)/),rejected:num(/审核驳回\s*(\d+)/),spend:num(/成交花费\(元\)\s*([\d,]+\.?\d*)/),netRevenue:num(/净交易额\(元\)\s*([\d,]+\.?\d*)/),netRoi:num(/净实际投产比\s*([\d.]+)/),netOrders:num(/净成交笔数\s*(\d+)/),findings};
 }
 try{
  await open();
@@ -149,7 +149,7 @@ try{
    await page.waitForTimeout(5000);
    const d=await readDrawer(page); const item={goodsId:id,...parseDetail(d)};
    for(const tab of ["创意","推广诊断","操作记录"]){
-    if(await clickTab(page,tab)){await page.waitForTimeout(3000);const x=await readDrawer(page);item[tab]=String(x.drawer||x.body||"").slice(-5000);}
+    if(await clickTab(page,tab)){await page.waitForTimeout(3000);const x=await readDrawer(page);item[tab]=String(x.drawer||x.body||"");}
    }
    details.push(item);
   }
@@ -173,11 +173,11 @@ try{
  const data=await page.evaluate(()=>{
   const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
   const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
-  return {url:location.href,title:document.title,body:(document.body.innerText||"").slice(0,20000),
-   links:[...document.querySelectorAll("a")].filter(vis).map(a=>({text:txt(a).slice(0,80),href:a.href})).filter(x=>x.href).slice(0,100),
-   buttons:[...document.querySelectorAll("button,[role=button]")].filter(vis).map(txt).filter(Boolean).slice(0,80),
-   tables:[...document.querySelectorAll("table")].filter(vis).map(t=>txt(t).slice(0,5000)).slice(0,10),
-   planRows:[...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr).slice(0,4000),cells:[...tr.querySelectorAll("td,th")].map(txt).slice(0,50)})).filter(r=>/商品 ID：\d+/.test(r.text)).slice(0,300)};
+  return {url:location.href,title:document.title,body:(document.body.innerText||""),
+   links:[...document.querySelectorAll("a")].filter(vis).map(a=>({text:txt(a),href:a.href})).filter(x=>x.href),
+   buttons:[...document.querySelectorAll("button,[role=button]")].filter(vis).map(txt).filter(Boolean),
+   tables:[...document.querySelectorAll("table")].filter(vis).map(t=>txt(t)),
+   planRows:[...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt)})).filter(r=>/商品 ID：\d+/.test(r.text))};
  });
  const metrics=parse(data.body);
  const collected=JOB.mode==="plan-list"?await collectPlanRows(page):(data.planRows||[]);

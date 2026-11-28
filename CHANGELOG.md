@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-11-28
+
+- 去掉 body/tables/planRows/detail/rawText 的截断，全部落盘。
+- run.mjs 每个店输出完整 `RESULT_JSON=`，不再只给路径。
+- 实测 plan-list：12/12，33 指标、38 cells，CLI 完整 JSON 44KB。
+
 ## 0.4.0 — 2026-11-28
 
 - 新增 plan-create dryRun：搜索商品、勾选、读取默认预算/ROI。

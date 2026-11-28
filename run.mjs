@@ -34,6 +34,7 @@ for(let i=0;i<shops.length;i++){
  const wallSec=Number(((Date.now()-t0)/1000).toFixed(1));
  done.push({shop:s.shop,wallSec,...result});
  console.log("DONE "+s.shop+" status="+(result.status||"?")+" wall="+wallSec+"s"+(result.error?" err="+result.error:""));
+ console.log("RESULT_JSON="+JSON.stringify(result));
 }
 const report={runId:RUN_ID,mode:MODE,root:ROOT,stores:done};
 await fs.writeFile(RUN_DIR+"/report.json",JSON.stringify(report,null,1),"utf8");
