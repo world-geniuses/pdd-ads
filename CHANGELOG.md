@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.8 — 2026-11-28
+
+- 新增 plan-pause / plan-resume：按商品 ID 搜索 → adStatusSwitch-<adId> → 确认 → 回读。
+- 不再打开详情；搜索定位稳定且更快。
+- 实测：推广中→手动暂停；等 15 秒→推广中；noop 判断正常。
+- 操作频繁返回 rate_limited，不自动重试。
+
 ## 0.4.7 — 2026-11-28
 
 - plan-create 支持 confirmCreate:true 真实创建，创建后回读列表和详情。

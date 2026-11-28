@@ -69,6 +69,20 @@ async function setFastStart(pg,desired){
  await pg.waitForTimeout(2500);
  return true;
 }
+async function searchPlan(pg,id){
+ const ok=await pg.evaluate((id)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&(x.placeholder||"").includes("推广名称/商品名称"));if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(id));i.dispatchEvent(new Event("input",{bubbles:true}));const b=[...document.querySelectorAll("button,span,div,a")].filter(x=>x.offsetParent&&String(x.innerText||x.textContent||"").trim()==="查询").pop();if(b)b.click();return true;},id);
+ await pg.waitForTimeout(5000); return ok;
+}
+async function findSwitchByScroll(pg,adId){
+ await pg.evaluate(()=>window.scrollTo(0,0));
+ await pg.waitForTimeout(1000);
+ for(let i=0;i<40;i++){
+  const found=await pg.evaluate((aid)=>{const el=document.querySelector('[data-testid="adStatusSwitch-'+aid+'"]');if(el){el.scrollIntoView({block:"center"});return true;}const sw=[...document.querySelectorAll("[data-testid^=adStatusSwitch]")];const last=sw[sw.length-1];if(last)last.scrollIntoView({block:"end"});window.scrollBy(0,500);return false;},adId);
+  if(found){await pg.waitForTimeout(800);return true;}
+  await pg.waitForTimeout(500);
+ }
+ return false;
+}
 async function collectPlanRows(pg){
  const map=new Map();
  for(let i=0;i<30;i++){
@@ -168,6 +182,36 @@ try{
   }
   await write({status:"done",details,planCount:rows.length,detailCount:details.length});
   await closeTask();
+ }
+
+ else if(JOB.mode==="plan-pause"||JOB.mode==="plan-resume"){
+  if(!JOB.goodsId)throw new Error("goodsId_required");
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000);
+  await searchPlan(page,JOB.goodsId);
+  const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0);
+  const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
+  if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
+  const target=JOB.mode==="plan-pause"?"手动暂停":"推广中";
+  if(hit0.status===target){await write({status:"done",mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,before:hit0.status,after:hit0.status,noop:true});await closeTask();process.exit(0);}
+  const rowRect=await page.evaluate((gid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const row=[...document.querySelectorAll("tr,[role=row]")].find(x=>x.offsetParent&&t(x).includes(gid));if(!row)return null;row.scrollIntoView({block:"center"});const r=row.getBoundingClientRect();return {x:Math.round(r.x+20),y:Math.round(r.y+r.height/2)};},JOB.goodsId);
+  await page.waitForTimeout(1500);
+  if(rowRect)await page.mouse.move(rowRect.x,rowRect.y);
+  await page.waitForTimeout(1500);
+  if(JOB.adId)await findSwitchByScroll(page,JOB.adId);
+  const info=await page.evaluate((gid,aid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();let sw=aid?document.querySelector('[data-testid="adStatusSwitch-'+aid+'"]'):null;if(!sw){const tr=[...document.querySelectorAll("tr,[role=row]")].find(x=>t(x).includes(gid));sw=tr?[...tr.querySelectorAll("[data-testid^=adStatusSwitch]")][0]:null;}if(!sw)return null;const ad=sw.getAttribute("data-testid").replace("adStatusSwitch-","");sw.click();return {ad};},JOB.goodsId,JOB.adId);
+  if(!info){const dbg=await page.evaluate(()=>({url:location.href,switches:[...document.querySelectorAll("[data-testid^=adStatusSwitch]")].map(x=>({id:x.getAttribute("data-testid"),vis:!!x.offsetParent,cls:String(x.className||"")})),tail:(document.body.innerText||"").slice(-1200)}));throw new Error("status_switch_not_found:"+JSON.stringify(dbg));}
+  await page.waitForTimeout(1500);
+  if(JOB.mode==="plan-pause")await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定暂停").pop();if(b)b.click();});
+  else await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();for(const label of ["确定开启","确定恢复","恢复推广","确定"]){const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)===label).pop();if(b){b.click();return;}}});
+  await page.waitForTimeout(6000);
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000);
+  await searchPlan(page,JOB.goodsId);
+  const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1);
+  const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
+  const body=await page.evaluate(()=>document.body.innerText||"");
+  const limited=/操作频繁|稍后再尝试/.test(body);
+  await write({status:limited?"rate_limited":(hit1&&hit1.status===target?"done":"unknown"),mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,adId:info.ad,before:hit0.status,after:hit1?hit1.status:null,noop:false,message:limited?"操作频繁，请稍后再尝试":(hit1?`状态：${hit1.status}`:"未回读到计划")});
+  await closeTask();process.exit(0);
  }
  else if(JOB.mode==="plan-create"){
   if(!JOB.goodsId)throw new Error("goodsId_required");
