@@ -203,9 +203,9 @@ try{
   await page.waitForTimeout(1500);
   if(JOB.mode==="plan-pause")await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定暂停").pop();if(b)b.click();});
   else await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();for(const label of ["确定开启","确定恢复","恢复推广","确定"]){const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)===label).pop();if(b){b.click();return;}}});
-  await page.waitForTimeout(6000);
-  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000);
+  await page.waitForTimeout(3000);
   await searchPlan(page,JOB.goodsId);
+  await page.waitForTimeout(2000);
   const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1);
   const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
   const body=await page.evaluate(()=>document.body.innerText||"");
@@ -227,8 +227,9 @@ try{
   const setv=await page.evaluate((v)=>{if(String(v)==="不限"){const el=[...document.querySelectorAll("span,[class*=noLimit]")].filter(x=>x.offsetParent&&String(x.innerText||x.textContent||"").trim()==="不限").pop();if(el){el.click();return "不限";}return null;}const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.budget);
   await page.waitForTimeout(500);
   await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
-  await page.waitForTimeout(6000);
-  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  await page.waitForTimeout(3000);
+  await searchPlan(page,JOB.goodsId);
+  await page.waitForTimeout(2000);
   const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
   await write({status:hit1?"done":"unknown",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{budget:JOB.budget},current,before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:hit1?`预算：${hit1.budget}`:"未回读到计划"});
   await closeTask();process.exit(0);
@@ -246,8 +247,9 @@ try{
   const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="请输入"&&x.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.roi);
   await page.waitForTimeout(500);
   await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
-  await page.waitForTimeout(6000);
-  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  await page.waitForTimeout(3000);
+  await searchPlan(page,JOB.goodsId);
+  await page.waitForTimeout(2000);
   const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
   await write({status:hit1?"done":"unknown",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{roi:JOB.roi},before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:hit1?`ROI：${hit1.roi}`:"未回读到计划"});
   await closeTask();process.exit(0);
