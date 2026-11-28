@@ -39,6 +39,10 @@ node run.mjs ads-config.json
 
 report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限定， 不给则全部计划。
 
+## 账本
+
+写操作必须配置 `ledgerRoot`，落 `商品/<店铺>/<商品ID>/` 的档案、操作记录和历史。
+
 ## 输出
 
 `<root>/_runs/<runId>/<店铺>.json` + `report.json`；CLI 同时输出完整 `RESULT_JSON=`，不截断。plan-list 的 `plans[]` 含逐计划全字段。

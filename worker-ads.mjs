@@ -1,5 +1,7 @@
 const fs=await import("node:fs/promises");
 const JOB=globalThis.__JOB||{};
+const { recordResult } = await import(new URL("./product-ledger.mjs", import.meta.url).href);
+async function logLedger(action,targetId,before,after,result,goodsName){if(!JOB.ledgerRoot||!JOB.goodsId)return null;try{return await recordResult({root:JOB.ledgerRoot,skill:"pdd-ads",shop:JOB.shop,goodsId:JOB.goodsId,goodsName:goodsName||"",action,targetId,target:"推广计划",before,after,result,runId:JOB.runId,evidence:JOB.resultPath});}catch(e){return {error:String(e&&e.message||e)};}}
 const t0=Date.now();
 async function write(obj){const out={...obj,shop:JOB.shop,mode:JOB.mode,elapsedSec:Number(((Date.now()-t0)/1000).toFixed(1))};await fs.writeFile(JOB.resultPath,JSON.stringify(out,null,1),"utf8");return out;}
 let task=null,page=null;
@@ -211,6 +213,7 @@ try{
   const body=await page.evaluate(()=>document.body.innerText||"");
   const limited=/操作频繁|稍后再尝试/.test(body);
   await write({status:limited?"rate_limited":(hit1&&hit1.status===target?"done":"unknown"),mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,adId:info.ad,before:hit0.status,after:hit1?hit1.status:null,noop:false,message:limited?"操作频繁，请稍后再尝试":(hit1?`状态：${hit1.status}`:"未回读到计划")});
+  await logLedger(JOB.mode==="plan-pause"?"ads-pause":"ads-resume",info.ad,{status:hit0.status},hit1?{status:hit1.status}:null,limited?"failed":(hit1&&hit1.status===target?"success":"unknown"),hit0.title);
   await closeTask();process.exit(0);
  }
 
@@ -232,6 +235,7 @@ try{
   await page.waitForTimeout(2000);
   const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
   await write({status:hit1?"done":"unknown",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{budget:JOB.budget},current,before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:hit1?`预算：${hit1.budget}`:"未回读到计划"});
+  await logLedger("ads-budget",JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,hit1?"success":"unknown",hit1?.title||hit0.title);
   await closeTask();process.exit(0);
  }
 
@@ -252,6 +256,7 @@ try{
   await page.waitForTimeout(2000);
   const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
   await write({status:hit1?"done":"unknown",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{roi:JOB.roi},before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:hit1?`ROI：${hit1.roi}`:"未回读到计划"});
+  await logLedger("ads-roi",JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,hit1?"success":"unknown",hit1?.title||hit0.title);
   await closeTask();process.exit(0);
  }
  else if(JOB.mode==="plan-create"){
@@ -304,6 +309,7 @@ try{
    const rows=await collectPlanRows(page); const plans=parsePlans(rows);
    const hit=plans.find(x=>x.goodsId===String(JOB.goodsId))||null;
    await write({status:hit?"done":"unknown",mode:"plan-create",operation:"plan-create",created:!!hit,clicked,before,after:hit,requested:{roi:requested,fastStart:JOB.fastStart},planCount:plans.length,message:hit?`已创建并回读：${JOB.goodsId} ${hit.status}`:`点击开启后未在列表回读到 ${JOB.goodsId}，请人工核实`});
+   await logLedger("ads-create",hit?.adId||JOB.adId||null,before,hit?{status:hit.status,budget:hit.budget,roi:hit.roi,fastStart:JOB.fastStart}:null,hit?"success":"unknown",hit?.title||null);
   } else {
    await write({status:"done",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
   }

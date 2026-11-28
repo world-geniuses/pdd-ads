@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.13 — 2026-11-28
+
+- 接入统一商品账本：写操作必须 ledgerRoot，写 商品档案.json / 操作记录.jsonl / 商品历史.md / 商品索引.json。
+- ads-create / ads-pause / ads-resume / ads-budget / ads-roi 均落 before/after。
+- 实测 ads-roi 4.30→4.20：事件 result=success，商品档案 ads.roi=4.20。
+
 ## 0.4.12 — 2026-11-28
 
 - 优化操作后回读：pause/resume/budget/roi 不再整页 goto，改为重新搜索 + 原地读。
