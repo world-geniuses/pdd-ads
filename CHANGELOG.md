@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.20 — 2026-11-28
+
+- 修复 setCreateBudget：预算编辑器限定在弹层内找输入框，创建时 budget 真正生效。
+- 新增 onlyPromo：开启推广遇到「全店优选起量」弹窗只点「仅开启推广」，不开启全局优选。
+- 重测三条店铺A：<商品ID-A>/<商品ID-B>/<商品ID-C>，均 onlyPromo=true、预算 100、ROI 4、状态推广中；全局优选仍为立即开启。
+
 ## 0.4.19 — 2026-11-28
 
 - 新增 plan-delete：搜索 → 更多 → 删除 → 确定删除 → 回读，默认 preview，confirmDelete:true 才真删。

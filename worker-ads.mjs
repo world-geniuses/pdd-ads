@@ -44,11 +44,20 @@ async function setCreateBudget(pg,gid,budget){
  const opened=await pg.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="create_goods_max_cost_edit_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},gid);
  if(!opened)return false;
  await pg.waitForTimeout(1500);
- await pg.evaluate((v)=>{if(String(v)==="不限"){const el=[...document.querySelectorAll("span,[class*=noLimit]")].filter(x=>x.offsetParent&&String(x.innerText||x.textContent||"").trim()==="不限").pop();if(el)el.click();return;}const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));if(!i)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));},budget);
+ const res=await pg.evaluate((v)=>{
+  const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};
+  const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();
+  const box=[...document.querySelectorAll("div")].filter(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];
+  if(!box)return {ok:false,error:"budget_popover_not_found"};
+  if(String(v)==="不限"){const el=[...box.querySelectorAll("span,[class*=noLimit]")].filter(x=>vis(x)&&t(x)==="不限").pop();if(el)el.click();}
+  else{const i=[...box.querySelectorAll("input")].find(x=>vis(x)&&x.type==="text");if(!i)return {ok:false,error:"budget_input_not_found"};const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));}
+  return {ok:true};
+ },budget);
+ if(!res.ok)return false;
  await pg.waitForTimeout(500);
- await pg.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
+ const clicked=await pg.evaluate(()=>{const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();const box=[...document.querySelectorAll("div")].filter(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];const b=box?[...box.querySelectorAll("button,span,div")].filter(x=>vis(x)&&t(x)==="确定").pop():null;if(b){b.click();return true;}return false;});
  await pg.waitForTimeout(1500);
- return true;
+ return clicked;
 }
 async function openRoi(pg,id){
  return await pg.evaluate((id)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(e=>e.offsetParent&&String(e.getAttribute("data-testid")||"").includes(id)).pop();if(el){el.click();return true;}return false;},id);
@@ -355,14 +364,16 @@ try{
    await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="确定").pop();if(b)b.click();});
    await page.waitForTimeout(1200);
    const clicked=await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&/^开启推广/.test(t(e))).pop();if(b){b.click();return true;}return false;});
-   await page.waitForTimeout(4000);
-   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&/^(确认开启|确定|确认)$/.test(t(e))).pop();if(b)b.click();});
+   await page.waitForTimeout(2500);
+   const onlyPromo=await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="仅开启推广").pop();if(b){b.click();return true;}return false;});
+   await page.waitForTimeout(2000);
+   if(!onlyPromo)await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&/^(确认开启|确定|确认)$/.test(t(e))).pop();if(b)b.click();});
    await page.waitForTimeout(8000);
    await page.goto(urlFor("plan-list"),{timeout:60000}).catch(()=>{});
    await page.waitForTimeout(6000);
    const rows=await collectPlanRows(page); const plans=parsePlans(rows);
    const hit=plans.find(x=>x.goodsId===String(JOB.goodsId))||null;
-   await write({status:hit?"done":"unknown",mode:"plan-create",operation:"plan-create",created:!!hit,clicked,before,after:hit,requested:{roi:requested,fastStart:JOB.fastStart},planCount:plans.length,message:hit?`已创建并回读：${JOB.goodsId} ${hit.status}`:`点击开启后未在列表回读到 ${JOB.goodsId}，请人工核实`});
+   await write({status:hit?"done":"unknown",mode:"plan-create",operation:"plan-create",created:!!hit,clicked,onlyPromo,before,after:hit,requested:{roi:requested,fastStart:JOB.fastStart},planCount:plans.length,message:hit?`已创建并回读：${JOB.goodsId} ${hit.status}`:`点击开启后未在列表回读到 ${JOB.goodsId}，请人工核实`});
    await logLedger("ads-create",hit?.adId||JOB.adId||null,before,hit?{status:hit.status,budget:hit.budget,roi:hit.roi,fastStart:JOB.fastStart}:null,hit?"success":"unknown",hit?.title||null);
   } else {
    await write({status:"done",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
