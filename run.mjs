@@ -19,7 +19,7 @@ const MODE=String(CFG.mode||"account-overview");
 const LEDGER_ROOT=resolveLedgerRoot(CFG);
 try{if(CFG.ledgerRoot&&CFG.persistLedgerRoot!==false)saveLedgerRoot(LEDGER_ROOT);}catch{}
 const RUN_ID=CFG.runId||"ads-"+stamp, RUN_DIR=ROOT+"/_runs/"+RUN_ID;
-const WRITE_MODES=["plan-create","plan-pause","plan-resume","plan-budget","plan-roi"];
+const WRITE_MODES=["plan-create","plan-pause","plan-resume","plan-budget","plan-roi","plan-delete"];
 if(WRITE_MODES.includes(MODE)&&!LEDGER_ROOT){console.error("ledger_root_required: 写操作前请配置 ledgerRoot");process.exit(3);}
 const shops=(CFG.shops||[]).map(s=>typeof s==="string"?{shop:s}:s).filter(s=>s&&s.shop);
 if(!shops.length){console.error("shops_missing: config 需要 shops");process.exit(3);}
@@ -27,7 +27,7 @@ await fs.mkdir(RUN_DIR,{recursive:true});
 const done=[];
 for(let i=0;i<shops.length;i++){
  const s=shops[i], resultPath=RUN_DIR+"/"+s.shop+".json";
- const job={shop:s.shop,profile:s.profile||"",mode:MODE,ledgerRoot:LEDGER_ROOT,runId:RUN_ID,from:CFG.from||"",to:CFG.to||"",goodsIds:CFG.goodsIds||[],goodsId:CFG.goodsId||"",adId:CFG.adId||"",budget:CFG.budget,roi:CFG.roi,fastStart:CFG.fastStart,spaceId:CFG.spaceId,confirmCreate:CFG.confirmCreate===true,resultPath,keepOpen:CFG.keepOpen};
+ const job={shop:s.shop,profile:s.profile||"",mode:MODE,ledgerRoot:LEDGER_ROOT,runId:RUN_ID,from:CFG.from||"",to:CFG.to||"",goodsIds:CFG.goodsIds||[],goodsId:CFG.goodsId||"",adId:CFG.adId||"",budget:CFG.budget,roi:CFG.roi,fastStart:CFG.fastStart,spaceId:CFG.spaceId,confirmCreate:CFG.confirmCreate===true,confirmDelete:CFG.confirmDelete===true,resultPath,keepOpen:CFG.keepOpen};
  const wrapper=RUN_DIR+"/job-"+i+".mjs";
  await fs.writeFile(wrapper,"globalThis.__JOB = "+JSON.stringify(job)+";\nawait import('file:///"+WORKER+"');","utf8");
  const t0=Date.now();

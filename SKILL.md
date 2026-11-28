@@ -20,7 +20,8 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 - `plan-create`：新建推广
 - `plan-pause` / `plan-resume`：暂停/恢复，按商品 ID 搜索定位，需 confirmWrite
 - `plan-budget`：改日预算
-- `plan-roi`：改净目标投产比 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI
+- `plan-roi`：改净目标投产比
+- `plan-delete`：删除推广，confirmDelete:true 才执行 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
 
 ## 批量创建

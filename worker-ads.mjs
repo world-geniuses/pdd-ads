@@ -283,6 +283,30 @@ try{
   await logLedger("ads-roi",JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,appliedR?"success":"failed",hit1?.title||hit0.title);
   await closeTask();process.exit(0);
  }
+
+ else if(JOB.mode==="plan-delete"){
+  if(!JOB.goodsId)throw new Error("goodsId_required");
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0); const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
+  if(!hit0){await write({status:"done",mode:"plan-delete",operation:"plan-delete",goodsId:JOB.goodsId,noop:true,message:"未找到计划，可能已删除"});await closeTask();process.exit(0);}
+  const before={status:hit0.status,budget:hit0.budget,roi:hit0.roi}; const adId=hit0.adId||JOB.adId||null;
+  const more=await page.evaluate((gid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const tr=[...document.querySelectorAll("tr,[role=row]")].find(x=>t(x).includes(gid));if(!tr)return false;const b=[...tr.querySelectorAll("button,span,div,a")].filter(x=>x.offsetParent&&t(x)==="更多").pop();if(b){b.click();return true;}return false;},JOB.goodsId);
+  if(!more)throw new Error("more_menu_not_found");
+  await page.waitForTimeout(1200);
+  const del=await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div,a,li")].filter(x=>x.offsetParent&&t(x)==="删除").pop();if(b){b.click();return true;}return false;});
+  if(!del)throw new Error("delete_menu_not_found");
+  await page.waitForTimeout(1500);
+  const dialog=await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();return {tail:(document.body.innerText||"").slice(-1200),buttons:[...document.querySelectorAll("button,[role=button]")].filter(x=>x.offsetParent).map(t).filter(Boolean).slice(-20)};});
+  if(JOB.confirmDelete!==true){await write({status:"done",mode:"plan-delete",operation:"plan-delete",goodsId:JOB.goodsId,adId,before,dialog,willDelete:false,note:"preview：未点确定删除"});await closeTask();process.exit(0);}
+  const clicked=await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定删除").pop();if(b){b.click();return true;}return false;});
+  await page.waitForTimeout(6000);
+  await searchPlan(page,JOB.goodsId);
+  const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
+  const deleted=!hit1;
+  await write({status:deleted?"done":"unknown",mode:"plan-delete",operation:"plan-delete",goodsId:JOB.goodsId,adId,before,after:deleted?{status:"已删除"}:{status:hit1.status,budget:hit1.budget,roi:hit1.roi},clicked,deleted,message:deleted?"已删除并回读不到计划":"删除后仍能回读到计划"});
+  await logLedger("ads-delete",adId,before,deleted?{status:"已删除"}:{status:hit1.status},deleted?"success":"unknown",hit0.title);
+  await closeTask();process.exit(0);
+ }
  else if(JOB.mode==="plan-create"){
   if(!JOB.goodsId)throw new Error("goodsId_required");
   await createOpen(page); await createSelect(page,JOB.goodsId);

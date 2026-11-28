@@ -8,7 +8,7 @@ const SCHEMA_VERSION = 1;
 const DEFAULT_SKILL = "pdd-ads";
 const STALE_HOURS = 24;
 const PENDING_BLOCK_MIN = 30;
-const WRITE_ACTIONS = new Set(["ads-create", "ads-pause", "ads-resume", "ads-budget", "ads-roi"]);
+const WRITE_ACTIONS = new Set(["ads-create", "ads-pause", "ads-resume", "ads-budget", "ads-roi", "ads-delete"]);
 const SHARED_CONFIG = String(process.env.PDD_LEDGER_CONFIG || path.join(process.env.USERPROFILE || os.homedir(), ".config", "pdd", "ledger.json")).replace(/\\/g, "/");
 function readSharedRoot() {
   try {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.19 — 2026-11-28
+
+- 新增 plan-delete：搜索 → 更多 → 删除 → 确定删除 → 回读，默认 preview，confirmDelete:true 才真删。
+- 删除落 ads-delete 账本，after.status=已删除。
+- 实测删除店铺A三条：<adId-A>/<adId-B>/<adId-C>，计划数 15→12，目标均回读不到。
+
 ## 0.4.18 — 2026-11-28
 
 - plan-list 自动提取 adId（adStatusSwitch-<adId>）。
