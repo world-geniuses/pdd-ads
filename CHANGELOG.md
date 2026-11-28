@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.21 — 2026-11-28
+
+- 新增 run-batch-delete：先逐条删除预览，再逐条真删，失败即停，输出 succeeded/failed/notRun。
+- 新增 run-concurrent：按店铺并发执行 run.mjs，独立 space/结果。
+- 实测删除店铺A 3 条、店铺B 1 条测试计划，均回读不到。
+- 实测登录失效：profile <profile> → login_required，退出 5。
+- 实测双店并发 account-overview：店铺B 10.6s、店铺A 8.9s，均 done。
+
 ## 0.4.20 — 2026-11-28
 
 - 修复 setCreateBudget：预算编辑器限定在弹层内找输入框，创建时 budget 真正生效。

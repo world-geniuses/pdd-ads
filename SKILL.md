@@ -24,6 +24,22 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 - `plan-delete`：删除推广，confirmDelete:true 才执行 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
 
+## 批量删除
+
+```bash
+node run-batch-delete.mjs batch.json
+```
+
+`items:[{goodsId,adId}]` 先预览再逐条删除，失败即停。
+
+## 并发
+
+```bash
+node run-concurrent.mjs config.json
+```
+
+按 `concurrency` 并发跑多个店铺，每店独立 space/结果。
+
 ## 批量创建
 
 ```bash
