@@ -40,6 +40,16 @@ async function createSelect(pg,id){
 async function readCreateProduct(pg,id){
  return await pg.evaluate((id)=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const row=[...document.querySelectorAll("div,li,tr")].filter(e=>e.offsetParent&&t(e).includes(id)&&t(e).includes("净目标投产比")).sort((a,b)=>t(a).length-t(b).length)[0];return row?{text:t(row)}:null;},id);
 }
+async function setCreateBudget(pg,gid,budget){
+ const opened=await pg.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="create_goods_max_cost_edit_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},gid);
+ if(!opened)return false;
+ await pg.waitForTimeout(1500);
+ await pg.evaluate((v)=>{if(String(v)==="不限"){const el=[...document.querySelectorAll("span,[class*=noLimit]")].filter(x=>x.offsetParent&&String(x.innerText||x.textContent||"").trim()==="不限").pop();if(el)el.click();return;}const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));if(!i)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));},budget);
+ await pg.waitForTimeout(500);
+ await pg.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
+ await pg.waitForTimeout(1500);
+ return true;
+}
 async function openRoi(pg,id){
  return await pg.evaluate((id)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(e=>e.offsetParent&&String(e.getAttribute("data-testid")||"").includes(id)).pop();if(el){el.click();return true;}return false;},id);
 }
@@ -281,6 +291,7 @@ try{
    await write({status:"blocked",mode:"plan-create",operation:"plan-create",error:"already_promoted",existingStatus:existing,product:prod.text,message:`该商品已有推广（${existing}），不重复创建；如需调整请用 pause/resume/budget/roi。`,willCreate:false});
    await closeTask();process.exit(0);
   }
+  if(JOB.budget!==undefined){const okB=await setCreateBudget(page,JOB.goodsId,JOB.budget);if(!okB)throw new Error("budget_editor_not_found");}
   const opened=await openRoi(page,JOB.goodsId); await page.waitForTimeout(2000);
   let roiEditor=opened?await readRoi(page,"2.51"):null;
   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});

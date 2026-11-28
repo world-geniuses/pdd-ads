@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.17 — 2026-11-28
+
+- plan-create 支持 budget 参数，创建前设置日预算（不再忽略成页面默认不限）。
+- 新增 run-batch.mjs：goodsIds 批量逐条创建，失败即停，默认间隔 15 秒，每条独立落账。
+- 实测批量重复：第一条 already_promoted 后停止，后两条 notRun，退出 4。
+- 实测三条店铺A推广已创建；初始漏 budget 导致不限，已逐条改为 100 元。
+
 ## 0.4.16 — 2026-11-28
 
 - space 改为按 profile hash 固定：一个 profile/店铺一个 pdd-ads-* space，不再共用 pdd-ads-main。
