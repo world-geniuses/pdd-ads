@@ -5,6 +5,7 @@ async function logLedger(action,targetId,before,after,result,goodsName){if(!JOB.
 const t0=Date.now();
 async function write(obj){const out={...obj,shop:JOB.shop,mode:JOB.mode,elapsedSec:Number(((Date.now()-t0)/1000).toFixed(1))};await fs.writeFile(JOB.resultPath,JSON.stringify(out,null,1),"utf8");return out;}
 let task=null,page=null;
+function spaceKey(s){let h=0;for(const c of String(s||""))h=(h*31+c.codePointAt(0))>>>0;return h.toString(36);}
 async function open(){
  const ps=await profiles();
  const prof=ps.find(x=>String(x.name||"")===String(JOB.profile||""));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.16 — 2026-11-28
+
+- space 改为按 profile hash 固定：一个 profile/店铺一个 pdd-ads-* space，不再共用 pdd-ads-main。
+- 实测店铺A独立读取：账户余额 <金额>、今日花费 62.06、推广中 9、暂停 3。
+- 实测店铺A商品 <商品ID-C> dryRun：默认预算不限、默认 ROI 2.46、关闭极速起量范围 1~6.64。
+
 ## 0.4.15 — 2026-11-28
 
 - 新增 checkLogin：URL 含 login/passport/signin 或页面出现扫码/账号/请登录时返回 login_required。
