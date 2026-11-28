@@ -7,16 +7,13 @@ async function open(){
  const ps=await profiles();
  const prof=ps.find(x=>String(x.name||"")===String(JOB.profile||""));
  if(!prof)throw new Error("shop_not_logged_in:"+(JOB.profile||""));
- const name="pdd-ads-"+JOB.shop;
  const spaces=await listTaskSpaces();
- const entry=spaces.find(x=>String(x.name||"")===name&&String(x.profileName||"")===String(JOB.profile||""));
- if(entry){
-  try{task=await takeOverTaskSpace(entry.id);}
-  catch{try{task=await taskSpace(entry.id);}catch{task=await taskSpace(name,{profileId:prof.id});}}
- } else task=await taskSpace(name,{profileId:prof.id});
+ const entry=spaces.find(x=>String(x.name||"").startsWith("pdd-ads-main")&&String(x.profileName||"")===String(JOB.profile||"")&&String(x.ownership)==="agent");
+ if(entry)task=await taskSpace(entry.id);
+ else task=await taskSpace("pdd-ads-main-"+Date.now(),{profileId:prof.id});
  page=(await task.pages())[0]||await task.newPage();
 }
-async function closeTask(){if(!task)return;if(JOB.keepOpen!==false)await task.handOff();else await closeTask();}
+async function closeTask(){if(!task)return;if(JOB.keepOpen==="user")await task.handOff();else if(JOB.keepOpen===false)await task.finish({keep:[]});}
 function today(){return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);}
 function weekAgo(){return new Date(Date.now()+8*3600*1000-6*86400000).toISOString().slice(0,10);}
 function urlFor(mode){
@@ -173,11 +170,11 @@ try{
   if(JOB.fastStart!==true&&JOB.fastStart!==false){
    const msg=`是否开启「极速起量·高级版」？开启：系统智能出价、快速跑量、无订单不收费，当前建议 1.93/2.18/2.51 的预计曝光为 382~860 / 287~669 / 191~478。关闭：出价方式变化，同样 1.93/2.18/2.51 的预计曝光为 287~669 / 191~478 / 96~287。两者不一样，请先选择。`;
    await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",decision:"fast_start",current:roiEditor?.fastStart?.enabled??null,options:[{value:true,label:"开启极速起量",description:"系统智能出价、快速跑量、无订单不收费"},{value:false,label:"关闭极速起量",description:"出价方式变化，预计曝光会变小"}],message:msg,roiEditor,willCreate:false});
-   await closeTask();
+   await closeTask(); process.exit(0);
   }
   if(roiEditor&&roiEditor.fastStart&&roiEditor.fastStart.enabled!==JOB.fastStart){
    await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",decision:"fast_start_switch",current:roiEditor.fastStart.enabled,requested:JOB.fastStart,message:`当前极速起量为 ${roiEditor.fastStart.enabled?"开启":"关闭"}，你要求 ${JOB.fastStart?"开启":"关闭"}；需要切换后再执行，未创建。`,roiEditor,willCreate:false});
-   await closeTask();
+   await closeTask(); process.exit(0);
   }
   const requested=JOB.roi===undefined||JOB.roi===null||JOB.roi===""?null:Number(JOB.roi);
   const min=roiEditor?.validRange?.min, max=roiEditor?.validRange?.max;

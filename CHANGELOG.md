@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5 — 2026-11-28
+
+- 固定 agent-owned space：pdd-ads-main，默认不 handOff。
+- 修复 fastStart 决策门写完后继续覆盖为 done：现在写完即退出。
+- 实测：无 fastStart → needs_user_decision(fast_start)，退出 4。
+- 实测：fastStart:true + ROI 8 → needs_user_decision，范围 1~2.84，退出 4，未创建。
+
 ## 0.4.4 — 2026-11-28
 
 - 修正默认 handOff 导致控制权被交给用户：默认保持 agent 控制，不 handOff。
