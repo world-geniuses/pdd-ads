@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — 2026-11-28
+
+- plan-create 支持 requested ROI 校验：超范围返回 needs_user_decision（退出码 4）。
+- 返回 requested、constraint、平台原文、建议档+曝光预估、平台上限，让用户抉择。
+- 实测 ROI 8：1~2.84，原文“请降低至 2.84 及以下”，未创建。
+
 ## 0.4.1 — 2026-11-28
 
 - 去掉 body/tables/planRows/detail/rawText 的截断，全部落盘。

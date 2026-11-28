@@ -17,7 +17,7 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 - `plan-list`：逐计划结构化，返回 `plans[]`（商品ID/标题/状态/预算/ROI + 33 个指标）和 `countMatch`
 - `report`：商品推广报表，返回 `reportProducts[]` 逐商品行，需 `from`/`to`
 - `plan-detail`：逐计划详情，返回 `details[]`（基本信息 + 创意/推广诊断/操作记录）
-- `plan-create`：新建推广 dryRun，返回商品信息 + `roiEditor` 全量快照；真实创建需 `confirmCreate:true`
+- `plan-create`：新建推广 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
 
 ## 用法

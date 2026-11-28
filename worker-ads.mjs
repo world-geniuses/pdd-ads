@@ -163,7 +163,20 @@ try{
   const opened=await openRoi(page,JOB.goodsId); await page.waitForTimeout(2000);
   const roiEditor=opened?await readRoi(page,"2.51"):null;
   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});
-  await write({status:"done",mode:"plan-create",product:prod?prod.text:null,roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
+  const requested=JOB.roi===undefined||JOB.roi===null||JOB.roi===""?null:Number(JOB.roi);
+  const min=roiEditor?.validRange?.min, max=roiEditor?.validRange?.max;
+  const valid=requested===null||(Number.isFinite(requested)&&requested>=min&&requested<=max);
+  if(!valid){
+   const opts=[];
+   for(const x of (roiEditor?.suggestions||[]))opts.push({roi:x.roi,exposure:`${x.exposureMin}~${x.exposureMax}`});
+   if(max!=null&&!opts.some(x=>x.roi===max))opts.push({roi:max,label:"平台上限"});
+   if(roiEditor?.currentValue!=null&&!opts.some(x=>x.roi===Number(roiEditor.currentValue)))opts.push({roi:Number(roiEditor.currentValue),label:"页面默认"});
+   const pm=requested>max?(roiEditor?.errors?.high||[]).join(" "):requested<min?(roiEditor?.errors?.low||[]).join(" "):(roiEditor?.error||"超出范围");
+   const message=`你要求 ROI ${requested}，平台限制为 ${min}~${max}。平台原文：${pm}。请选择：${opts.map(x=>`${x.roi}${x.label?`(${x.label})`:""}${x.exposure?` 预计曝光 ${x.exposure}`:""}`).join("；")}`;
+   await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},constraint:{min,max},platformMessage:pm,options:opts,roiEditor,message,willCreate:false});
+  } else {
+   await write({status:"done",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
+  }
   await task.finish({keep:[]});
  }
  else {
