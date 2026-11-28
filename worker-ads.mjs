@@ -17,6 +17,45 @@ function urlFor(mode){
  if(mode==="report")return "https://yingxiao.pinduoduo.com/goods/report/promotion/overView?beginDate="+(JOB.from||weekAgo())+"&endDate="+(JOB.to||today());
  return "https://yingxiao.pinduoduo.com/mains/promotionOverview";
 }
+
+async function createOpen(pg){
+ await pg.goto("https://yingxiao.pinduoduo.com/goods/promotion/list",{timeout:60000}); await pg.waitForTimeout(6000);
+ await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&t(e)==="添加推广商品").pop();if(b)b.click();});
+ await pg.waitForTimeout(4000);
+}
+async function createSelect(pg,id){
+ await pg.evaluate((id)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&(e.placeholder||"").includes("商品名/ID"));if(!i)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,id);i.dispatchEvent(new Event("input",{bubbles:true}));const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&String(e.innerText||e.textContent||"").trim()==="查询").pop();if(b)b.click();},id);
+ await pg.waitForTimeout(5000);
+ await pg.evaluate((id)=>{const t=e=>String(e.innerText||e.textContent||"").trim();const row=[...document.querySelectorAll("div,li,tr")].filter(e=>e.offsetParent&&t(e).includes(id)).sort((a,b)=>t(a).length-t(b).length)[0];let n=row;for(let i=0;i<8&&n;i++){const cb=n.querySelector("input[type=checkbox]");if(cb){cb.click();return;}n=n.parentElement;}},id);
+ await pg.waitForTimeout(2000);
+}
+async function readCreateProduct(pg,id){
+ return await pg.evaluate((id)=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const row=[...document.querySelectorAll("div,li,tr")].filter(e=>e.offsetParent&&t(e).includes(id)&&t(e).includes("净目标投产比")).sort((a,b)=>t(a).length-t(b).length)[0];return row?{text:t(row)}:null;},id);
+}
+async function openRoi(pg,id){
+ return await pg.evaluate((id)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(e=>e.offsetParent&&String(e.getAttribute("data-testid")||"").includes(id)).pop();if(el){el.click();return true;}return false;},id);
+}
+async function readRoi(pg,original){
+ const setVal=async(v)=>pg.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));i.dispatchEvent(new Event("blur",{bubbles:true}));return i.value;},v);
+ const errors={};
+ const typeVal=async(v)=>{const r=await pg.evaluate(()=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);if(!i)return null;const b=i.getBoundingClientRect();return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};});if(!r)return false;await pg.mouse.click(r.x,r.y);await pg.keyboard.press("Control+A");await pg.keyboard.type(String(v));await pg.keyboard.press("Tab");return true;};
+ await typeVal("0.1"); await pg.waitForTimeout(1200);
+ errors.low=await pg.evaluate(()=>{const b=document.body.innerText||"";return b.split(String.fromCharCode(10)).map(x=>x.trim()).filter(x=>/需 ≥|净目标投产比需/.test(x)).slice(-3);});
+ await typeVal("1000"); await pg.waitForTimeout(1200);
+ errors.high=await pg.evaluate(()=>{const b=document.body.innerText||"";return b.split(String.fromCharCode(10)).map(x=>x.trim()).filter(x=>/降低至|及以下/.test(x)).slice(-3);});
+ const invalidConfirm=await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};const box=[...document.querySelectorAll("div")].filter(e=>vis(e)&&t(e).includes("预计曝光")&&t(e).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];const b=box?[...box.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="确定").pop():null;const pc=String(b&&b.parentElement&&b.parentElement.className||"");return b?{disabled:!!b.disabled||b.getAttribute("aria-disabled")==="true"||String(b.className||"").includes("disabled")||pc.includes("disabled"),className:String(b.className||""),aria:b.getAttribute("aria-disabled"),parentClass:pc}:null;});
+ await setVal(original); await pg.waitForTimeout(800);
+ const meta=await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};let box=[...document.querySelectorAll("div")].filter(e=>vis(e)&&t(e).includes("预计曝光")&&t(e).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];for(let i=0;i<8&&box;i++){if(t(box).includes("净目标投产比"))break;box=box.parentElement;}const input=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);const btn=(label)=>{const b=[...(box||document).querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)===label).pop();return b?{disabled:!!b.disabled||String(b.className||"").includes("disabled")}:null;};const sw=[...(box||document).querySelectorAll("[role=switch],button[aria-checked],input[type=checkbox]")].filter(e=>e.offsetParent).pop();return {raw:box?t(box):"",inputValue:input?input.value:null,confirm:btn("确定"),cancel:btn("取消"),moreLink:[...document.querySelectorAll("span,a")].some(e=>e.offsetParent&&t(e)==="了解更多"),switchChecked:sw?(sw.getAttribute("aria-checked")||String(sw.checked)):null};});
+ const lines=(meta.raw||"").split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
+ const suggestions=[]; const re=/(\d+\.\d+)\s+预计曝光\s+([\d,]+)\s*~\s*([\d,]+)/g; let m;
+ while((m=re.exec(meta.raw||""))) suggestions.push({roi:Number(m[1]),exposureMin:Number(m[2].replace(/,/g,"")),exposureMax:Number(m[3].replace(/,/g,""))});
+ const low=(errors.low.join(" ").match(/需 ≥\s*([\d.]+)/)||[])[1]||null;
+ const high=(errors.high.join(" ").match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||null;
+ const note=(meta.raw.match(/\* 预估数据[\s\S]*?绝对值数据/)||[])[0]||null;
+ const desc=(meta.raw.match(/功能生效中；[^0-9]*/)||[])[0]?.trim()||null;
+ const error=[...errors.low,...errors.high].join(" ")||null;
+ return {title:"净目标投产比",helpIcon:meta.raw.includes("净目标投产比"),error,errorMoreLink:(meta.moreLink||(error&&error.includes("降低至")))?"了解更多":null,currentValue:meta.inputValue,validRange:{min:low?Number(low):null,max:high?Number(high):null},errors,suggestions:suggestions.map(x=>({...x,selected:false})),fastStart:{enabled:meta.switchChecked==="true",switchText:meta.raw.includes("切换")?"切换":null,description:desc},note,buttons:{confirm:meta.confirm,confirmAtInvalid:invalidConfirm,cancel:meta.cancel},rawText:meta.raw};
+}
 async function collectPlanRows(pg){
  const map=new Map();
  for(let i=0;i<30;i++){
@@ -116,7 +155,18 @@ try{
   }
   await write({status:"done",details,planCount:rows.length,detailCount:details.length});
   await task.finish({keep:[]});
- } else {
+ }
+ else if(JOB.mode==="plan-create"){
+  if(!JOB.goodsId)throw new Error("goodsId_required");
+  await createOpen(page); await createSelect(page,JOB.goodsId);
+  const prod=await readCreateProduct(page,JOB.goodsId);
+  const opened=await openRoi(page,JOB.goodsId); await page.waitForTimeout(2000);
+  const roiEditor=opened?await readRoi(page,"2.51"):null;
+  await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});
+  await write({status:"done",mode:"plan-create",product:prod?prod.text:null,roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
+  await task.finish({keep:[]});
+ }
+ else {
  const url=urlFor(JOB.mode);
  await page.goto(url,{timeout:60000}).catch(()=>{});
  await page.waitForTimeout(7000);

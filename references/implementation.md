@@ -10,3 +10,5 @@
 
 - `plan-detail`：点击行内「详情」打开 `?adId=...&drawerTab=unit` 抽屉，读基本信息，再点创意/推广诊断/操作记录。
 - `report`：逐商品行 cells[1..34] 对应 34 个指标。
+
+- `plan-create` dryRun：添加推广商品 → 搜索/勾选 → `editBid_<goodsId>_create_create` 打开 ROI 弹层 → 读全量 `roiEditor`；不点开启推广。
