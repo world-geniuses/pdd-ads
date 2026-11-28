@@ -56,9 +56,18 @@ async function readRoi(pg,original){
  const low=(errors.low.join(" ").match(/需 ≥\s*([\d.]+)/)||[])[1]||null;
  const high=(errors.high.join(" ").match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||null;
  const note=(meta.raw.match(/\* 预估数据[\s\S]*?绝对值数据/)||[])[0]||null;
- const desc=(meta.raw.match(/功能生效中；[^0-9]*/)||[])[0]?.trim()||null;
+ const desc=(meta.raw.match(/功能生效中；[^0-9]*|开启享系统智能出价[^0-9]*/)||[])[0]?.trim()||null;
  const error=[...errors.low,...errors.high].join(" ")||null;
  return {title:"净目标投产比",helpIcon:meta.raw.includes("净目标投产比"),error,errorMoreLink:(meta.moreLink||(error&&error.includes("降低至")))?"了解更多":null,currentValue:meta.inputValue,validRange:{min:low?Number(low):null,max:high?Number(high):null},errors,suggestions:suggestions.map(x=>({...x,selected:false})),fastStart:{enabled:meta.switchChecked==="true",switchText:meta.raw.includes("切换")?"切换":null,description:desc},note,buttons:{confirm:meta.confirm,confirmAtInvalid:invalidConfirm,cancel:meta.cancel},rawText:meta.raw};
+}
+
+async function setFastStart(pg,desired){
+ const clicked=await pg.evaluate(()=>{const els=[...document.querySelectorAll("[role=switch],button[aria-checked],.ant-switch,[class*=switch]")].filter(x=>x.offsetParent);const el=els[els.length-1];if(el){el.click();return true;}return false;});
+ if(!clicked)return false;
+ await pg.waitForTimeout(1500);
+ await pg.evaluate((desired)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const label=desired?"确定开启":"确定关闭";const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&(t(x)===label||(!desired&&t(x)==="确定关闭"))).pop();if(b)b.click();},desired);
+ await pg.waitForTimeout(2500);
+ return true;
 }
 async function collectPlanRows(pg){
  const map=new Map();
@@ -165,7 +174,7 @@ try{
   await createOpen(page); await createSelect(page,JOB.goodsId);
   const prod=await readCreateProduct(page,JOB.goodsId);
   const opened=await openRoi(page,JOB.goodsId); await page.waitForTimeout(2000);
-  const roiEditor=opened?await readRoi(page,"2.51"):null;
+  let roiEditor=opened?await readRoi(page,"2.51"):null;
   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});
   if(JOB.fastStart!==true&&JOB.fastStart!==false){
    const msg=`是否开启「极速起量·高级版」？开启：系统智能出价、快速跑量、无订单不收费，当前建议 1.93/2.18/2.51 的预计曝光为 382~860 / 287~669 / 191~478。关闭：出价方式变化，同样 1.93/2.18/2.51 的预计曝光为 287~669 / 191~478 / 96~287。两者不一样，请先选择。`;
@@ -173,8 +182,16 @@ try{
    await closeTask(); process.exit(0);
   }
   if(roiEditor&&roiEditor.fastStart&&roiEditor.fastStart.enabled!==JOB.fastStart){
-   await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",decision:"fast_start_switch",current:roiEditor.fastStart.enabled,requested:JOB.fastStart,message:`当前极速起量为 ${roiEditor.fastStart.enabled?"开启":"关闭"}，你要求 ${JOB.fastStart?"开启":"关闭"}；需要切换后再执行，未创建。`,roiEditor,willCreate:false});
-   await closeTask(); process.exit(0);
+   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});
+   await page.waitForTimeout(1000);
+   await openRoi(page,JOB.goodsId);
+   await page.waitForTimeout(1500);
+   const ok=await setFastStart(page,JOB.fastStart);
+   if(!ok)throw new Error("fast_start_switch_failed");
+   const hasInput=await page.evaluate(()=>!![...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value));
+   if(!hasInput)await openRoi(page,JOB.goodsId);
+   await page.waitForTimeout(1000);
+   roiEditor=await readRoi(page,"2.51");
   }
   const requested=JOB.roi===undefined||JOB.roi===null||JOB.roi===""?null:Number(JOB.roi);
   const min=roiEditor?.validRange?.min, max=roiEditor?.validRange?.max;
