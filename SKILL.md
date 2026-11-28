@@ -15,7 +15,8 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 
 - `account-overview`：账户余额、今日花费、推广中/暂停/驳回
 - `plan-list`：逐计划结构化，返回 `plans[]`（商品ID/标题/状态/预算/ROI + 33 个指标）和 `countMatch`
-- `report`：商品推广报表，需 `from`/`to`
+- `report`：商品推广报表，返回 `reportProducts[]` 逐商品行，需 `from`/`to`
+- `plan-detail`：逐计划详情，返回 `details[]`（基本信息 + 创意/推广诊断/操作记录）
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
 
 ## 用法
@@ -32,7 +33,7 @@ node run.mjs ads-config.json
 }
 ```
 
-report 额外给 `from`/`to`（YYYY-MM-DD）。
+report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限定， 不给则全部计划。
 
 ## 输出
 

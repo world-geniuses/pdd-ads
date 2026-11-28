@@ -34,6 +34,8 @@ async function collectPlanRows(pg){
  return [...map.values()];
 }
 const PLAN_METRICS=["成交花费(元)","净交易额(元)","净实际投产比","净成交笔数","交易额(元)","实际投产比","总花费(元)","每笔净成交花费(元)","净交易额占比","净成交笔数占比","结算交易额(元)","结算投产比","结算成交笔数","每笔结算成交花费(元)","交易额结算率","订单结算率","成交笔数","每笔成交花费(元)","直接交易额(元)","间接交易额(元)","直接成交笔数","间接成交笔数","曝光量","点击量","询单花费(元)","询单量","平均询单成本(元)","收藏花费(元)","收藏量","平均收藏成本(元)","关注花费(元)","关注量","平均关注成本(元)"];
+const REPORT_METRICS=["成交花费(元)","交易额(元)","实际投产比","总花费(元)","净交易额(元)","净实际投产比","净成交笔数","每笔净成交花费(元)","净交易额占比","净成交笔数占比","结算交易额(元)","结算投产比","结算成交笔数","交易额结算率","订单结算率","每笔结算成交花费(元)","成交笔数","每笔成交花费(元)","直接交易额(元)","间接交易额(元)","直接成交笔数","间接成交笔数","曝光量","点击量","询单花费(元)","询单量","平均询单成本(元)","收藏花费(元)","收藏量","平均收藏成本(元)","关注花费(元)","关注量","平均关注成本(元)","推广曝光量"];
+function parseReportRows(rows){return (rows||[]).map(r=>{const text=String(r.text||"");const title=(text.match(/商品名：(.+?)\s+商品 ID：/)||[])[1]||null;const goodsId=(text.match(/商品 ID：(\d+)/)||[])[1]||null;const price=(text.match(/拼单价：([\d.]+\s*元)/)||[])[1]||null;const bidType=(text.match(/(稳定成本推广|全店托管)/)||[])[1]||null;const targetRoi=(text.match(/净目标投产比\s+([\d.]+)/)||[])[1]||null;const metrics={};REPORT_METRICS.forEach((name,i)=>{metrics[name]=(r.cells||[])[1+i]||null;});return {goodsId,title,price,bidType,targetRoi,metrics,cells:r.cells||[]};}).filter(x=>x.goodsId);}
 function parsePlans(rows){
  return (rows||[]).map(r=>{
   const text=String(r.text||"").replace(/\s+/g," ").trim();
@@ -47,6 +49,41 @@ function parsePlans(rows){
   return {goodsId,title,status,budget,roi,metrics,cells:r.cells||[],text:text.slice(0,1000)};
  }).filter(x=>x.goodsId);
 }
+
+async function clickDetail(pg,id){
+ return await pg.evaluate((id)=>{
+  const t=e=>String(e.innerText||e.textContent||"").trim();
+  const tr=[...document.querySelectorAll("tr,[role=row]")].find(x=>t(x).includes(id));
+  if(!tr)return false;
+  const b=[...tr.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&t(e)==="详情").pop();
+  if(b){b.click();return true;} return false;
+ },id);
+}
+async function clickTab(pg,label){
+ return await pg.evaluate((label)=>{
+  const t=e=>String(e.innerText||e.textContent||"").trim();
+  const b=[...document.querySelectorAll("button,span,div,a,[role=tab]")].filter(e=>e.offsetParent&&t(e)===label).pop();
+  if(b){b.click();return true;} return false;
+ },label);
+}
+async function readDrawer(pg){
+ return await pg.evaluate(()=>{
+  const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};
+  const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
+  const label=[...document.querySelectorAll("*")].find(e=>vis(e)&&!e.children.length&&txt(e)==="推广详情");
+  let el=label;
+  for(let i=0;i<10&&el;i++){const x=txt(el);if(x.includes("基本信息")&&x.includes("操作记录"))break;el=el.parentElement;}
+  const drawer=el?txt(el):(document.body.innerText||"").slice(-12000);
+  return {url:location.href,body:(document.body.innerText||"").slice(-12000),drawer,buttons:[...document.querySelectorAll("button,[role=button]")].filter(vis).map(txt).filter(Boolean).slice(0,60)};
+ });
+}
+function parseDetail(d){
+ const b=String(d.drawer||d.body||"");
+ const st=(b.match(/基本信息\s+(推广中|推广受限|手动暂停|审核驳回|余额不足|到达日限额)/)||[])[1]||null;
+ const tm=b.match(/基本信息\s+(?:推广中|推广受限|手动暂停|审核驳回|余额不足|到达日限额)\s+(.+?)\s+商品 ID：(\d+)/);
+ const line=(re)=>{const m=b.match(re);return m?m[1]:null;};
+ return {adId:(String(d.url||"").match(/adId=(\d+)/)||[])[1]||null,title:tm?tm[1]:null,goodsId:tm?tm[2]:line(/商品 ID：(\d+)/),category:line(/分类：(.+?)\s+拼单价/),price:line(/拼单价：([\d.]+\s*元)/),budget:line(/预算日限额 \(元\)\s*(不限|[\d.,]+\s*元)/),roi:line(/净目标投产比[\s\S]*?\s([\d.]+)\s+数据总览/),status:st,basic:b.slice(0,1200)};
+}
 function parse(body){
  const num=(re)=>{const m=body.match(re);return m?m[1]:null;};
  const findings=[];
@@ -57,6 +94,29 @@ function parse(body){
 }
 try{
  await open();
+
+ if(JOB.mode==="plan-detail"){
+  await page.goto(urlFor("plan-list"),{timeout:60000}).catch(()=>{});
+  await page.waitForTimeout(6000);
+  const rows=await collectPlanRows(page);
+  const ids=(JOB.goodsIds||[]).map(String);
+  const targets=ids.length?rows.filter(r=>ids.includes((r.text.match(/商品 ID：(\d+)/)||[])[1])):rows;
+  const details=[];
+  for(const r of targets){
+   const id=(r.text.match(/商品 ID：(\d+)/)||[])[1];
+   await page.goto(urlFor("plan-list"),{timeout:60000}).catch(()=>{});
+   await page.waitForTimeout(5000);
+   if(!await clickDetail(page,id)){details.push({goodsId:id,error:"detail_button_not_found"});continue;}
+   await page.waitForTimeout(5000);
+   const d=await readDrawer(page); const item={goodsId:id,...parseDetail(d)};
+   for(const tab of ["创意","推广诊断","操作记录"]){
+    if(await clickTab(page,tab)){await page.waitForTimeout(3000);const x=await readDrawer(page);item[tab]=String(x.drawer||x.body||"").slice(-5000);}
+   }
+   details.push(item);
+  }
+  await write({status:"done",details,planCount:rows.length,detailCount:details.length});
+  await task.finish({keep:[]});
+ } else {
  const url=urlFor(JOB.mode);
  await page.goto(url,{timeout:60000}).catch(()=>{});
  await page.waitForTimeout(7000);
@@ -72,8 +132,10 @@ try{
  const metrics=parse(data.body);
  const collected=JOB.mode==="plan-list"?await collectPlanRows(page):(data.planRows||[]);
  const plans=parsePlans(collected);
+ const reportProducts=JOB.mode==="report"?parseReportRows(data.planRows||[]):[];
  const totalMatch=(data.body||"").match(/合计数据（(\d+) 条）/);
  const total=totalMatch?Number(totalMatch[1]):null;
- await write({status:"done",...data,metrics,plans,planCount:plans.length,totalDeclared:total,countMatch:total===null?null:total===plans.length});
+ await write({status:"done",...data,metrics,plans,reportProducts,planCount:plans.length,reportCount:reportProducts.length,totalDeclared:total,countMatch:total===null?null:(JOB.mode==="report"?total===reportProducts.length:total===plans.length)});
  if(JOB.keepOpen)await task.handOff();else await task.finish({keep:[]});
+}
 }catch(e){await write({status:"failed",error:String(e&&e.message||e)});try{if(task)await task.finish({keep:[]});}catch{}}
