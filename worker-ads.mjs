@@ -4,12 +4,19 @@ const t0=Date.now();
 async function write(obj){const out={...obj,shop:JOB.shop,mode:JOB.mode,elapsedSec:Number(((Date.now()-t0)/1000).toFixed(1))};await fs.writeFile(JOB.resultPath,JSON.stringify(out,null,1),"utf8");return out;}
 let task=null,page=null;
 async function open(){
+ const ps=await profiles();
+ const prof=ps.find(x=>String(x.name||"")===String(JOB.profile||""));
+ if(!prof)throw new Error("shop_not_logged_in:"+(JOB.profile||""));
+ const name="pdd-ads-"+JOB.shop;
  const spaces=await listTaskSpaces();
- const e=spaces.find(s=>String(s.profileName||"")===String(JOB.profile||""))||spaces.find(s=>String(s.name||"").includes(JOB.shop));
- if(!e)throw new Error("space_not_found_for:"+(JOB.profile||JOB.shop));
- task=e.ownership==="user"?await claimTaskSpace(e.id):e.ownership==="agentDelegatedToUser"?await takeOverTaskSpace(e.id):await taskSpace(e.id);
- page=await task.newPage();
+ const entry=spaces.find(x=>String(x.name||"")===name&&String(x.profileName||"")===String(JOB.profile||""));
+ if(entry){
+  try{task=await takeOverTaskSpace(entry.id);}
+  catch{try{task=await taskSpace(entry.id);}catch{task=await taskSpace(name,{profileId:prof.id});}}
+ } else task=await taskSpace(name,{profileId:prof.id});
+ page=(await task.pages())[0]||await task.newPage();
 }
+async function closeTask(){if(!task)return;if(JOB.keepOpen!==false)await task.handOff();else await closeTask();}
 function today(){return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);}
 function weekAgo(){return new Date(Date.now()+8*3600*1000-6*86400000).toISOString().slice(0,10);}
 function urlFor(mode){
@@ -154,7 +161,7 @@ try{
    details.push(item);
   }
   await write({status:"done",details,planCount:rows.length,detailCount:details.length});
-  await task.finish({keep:[]});
+  await closeTask();
  }
  else if(JOB.mode==="plan-create"){
   if(!JOB.goodsId)throw new Error("goodsId_required");
@@ -163,6 +170,15 @@ try{
   const opened=await openRoi(page,JOB.goodsId); await page.waitForTimeout(2000);
   const roiEditor=opened?await readRoi(page,"2.51"):null;
   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});
+  if(JOB.fastStart!==true&&JOB.fastStart!==false){
+   const msg=`是否开启「极速起量·高级版」？开启：系统智能出价、快速跑量、无订单不收费，当前建议 1.93/2.18/2.51 的预计曝光为 382~860 / 287~669 / 191~478。关闭：出价方式变化，同样 1.93/2.18/2.51 的预计曝光为 287~669 / 191~478 / 96~287。两者不一样，请先选择。`;
+   await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",decision:"fast_start",current:roiEditor?.fastStart?.enabled??null,options:[{value:true,label:"开启极速起量",description:"系统智能出价、快速跑量、无订单不收费"},{value:false,label:"关闭极速起量",description:"出价方式变化，预计曝光会变小"}],message:msg,roiEditor,willCreate:false});
+   await closeTask();
+  }
+  if(roiEditor&&roiEditor.fastStart&&roiEditor.fastStart.enabled!==JOB.fastStart){
+   await write({status:"needs_user_decision",mode:"plan-create",operation:"plan-create",decision:"fast_start_switch",current:roiEditor.fastStart.enabled,requested:JOB.fastStart,message:`当前极速起量为 ${roiEditor.fastStart.enabled?"开启":"关闭"}，你要求 ${JOB.fastStart?"开启":"关闭"}；需要切换后再执行，未创建。`,roiEditor,willCreate:false});
+   await closeTask();
+  }
   const requested=JOB.roi===undefined||JOB.roi===null||JOB.roi===""?null:Number(JOB.roi);
   const min=roiEditor?.validRange?.min, max=roiEditor?.validRange?.max;
   const valid=requested===null||(Number.isFinite(requested)&&requested>=min&&requested<=max);
@@ -177,7 +193,7 @@ try{
   } else {
    await write({status:"done",mode:"plan-create",operation:"plan-create",product:prod?prod.text:null,requested:{roi:requested},roiEditor,willCreate:false,note:"dryRun：只读预览，未点开启推广"});
   }
-  await task.finish({keep:[]});
+  await closeTask();
  }
  else {
  const url=urlFor(JOB.mode);
@@ -199,6 +215,6 @@ try{
  const totalMatch=(data.body||"").match(/合计数据（(\d+) 条）/);
  const total=totalMatch?Number(totalMatch[1]):null;
  await write({status:"done",...data,metrics,plans,reportProducts,planCount:plans.length,reportCount:reportProducts.length,totalDeclared:total,countMatch:total===null?null:(JOB.mode==="report"?total===reportProducts.length:total===plans.length)});
- if(JOB.keepOpen)await task.handOff();else await task.finish({keep:[]});
+ if(JOB.keepOpen)await task.handOff();else await closeTask();
 }
-}catch(e){await write({status:"failed",error:String(e&&e.message||e)});try{if(task)await task.finish({keep:[]});}catch{}}
+}catch(e){await write({status:"failed",error:String(e&&e.message||e)});try{if(task)await closeTask();}catch{}}

@@ -22,7 +22,7 @@ await fs.mkdir(RUN_DIR,{recursive:true});
 const done=[];
 for(let i=0;i<shops.length;i++){
  const s=shops[i], resultPath=RUN_DIR+"/"+s.shop+".json";
- const job={shop:s.shop,profile:s.profile||"",mode:MODE,from:CFG.from||"",to:CFG.to||"",goodsIds:CFG.goodsIds||[],goodsId:CFG.goodsId||"",budget:CFG.budget,roi:CFG.roi,confirmCreate:CFG.confirmCreate===true,resultPath,keepOpen:CFG.keepOpen===true};
+ const job={shop:s.shop,profile:s.profile||"",mode:MODE,from:CFG.from||"",to:CFG.to||"",goodsIds:CFG.goodsIds||[],goodsId:CFG.goodsId||"",budget:CFG.budget,roi:CFG.roi,fastStart:CFG.fastStart,spaceId:CFG.spaceId,confirmCreate:CFG.confirmCreate===true,resultPath,keepOpen:CFG.keepOpen!==false};
  const wrapper=RUN_DIR+"/job-"+i+".mjs";
  await fs.writeFile(wrapper,"globalThis.__JOB = "+JSON.stringify(job)+";\nawait import('file:///"+WORKER+"');","utf8");
  const t0=Date.now();

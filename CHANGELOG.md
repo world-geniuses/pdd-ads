@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — 2026-11-28
+
+- 固定 space：`pdd-ads-<店铺>`，默认 keepOpen，结束用 handOff。
+- 新增 fastStart 必选决策门：未给返回 needs_user_decision，开关不一致返回 fast_start_switch。
+- 回归被 space 控制权硬停，未创建计划。
+
 ## 0.4.2 — 2026-11-28
 
 - plan-create 支持 requested ROI 校验：超范围返回 needs_user_decision（退出码 4）。
