@@ -213,6 +213,45 @@ try{
   await write({status:limited?"rate_limited":(hit1&&hit1.status===target?"done":"unknown"),mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,adId:info.ad,before:hit0.status,after:hit1?hit1.status:null,noop:false,message:limited?"操作频繁，请稍后再尝试":(hit1?`状态：${hit1.status}`:"未回读到计划")});
   await closeTask();process.exit(0);
  }
+
+ else if(JOB.mode==="plan-budget"){
+  if(!JOB.goodsId||JOB.budget===undefined)throw new Error("goodsId_and_budget_required");
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0); const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
+  if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
+  const before={status:hit0.status,budget:hit0.budget,roi:hit0.roi};
+  const opened=await page.evaluate((gid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const tr=[...document.querySelectorAll("tr,[role=row]")].find(x=>t(x).includes(gid));if(!tr)return false;const b=tr.querySelector("[data-testid=editBudget1],[class*=DayLimitPop_triggerNode]");if(b){b.click();return true;}return false;},JOB.goodsId);
+  if(!opened)throw new Error("budget_editor_not_found");
+  await page.waitForTimeout(1500);
+  const current=await page.evaluate(()=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="不限"||x.offsetParent&&x.value==="不限");return i?i.value:null;});
+  const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&(x.placeholder==="不限"||x.value==="不限"));if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.budget);
+  await page.waitForTimeout(500);
+  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
+  await page.waitForTimeout(6000);
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
+  await write({status:hit1?"done":"unknown",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{budget:JOB.budget},current,before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:hit1?`预算：${hit1.budget}`:"未回读到计划"});
+  await closeTask();process.exit(0);
+ }
+
+ else if(JOB.mode==="plan-roi"){
+  if(!JOB.goodsId||JOB.roi===undefined)throw new Error("goodsId_and_roi_required");
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0); const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
+  if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
+  const before={status:hit0.status,budget:hit0.budget,roi:hit0.roi};
+  const opened=await page.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},JOB.goodsId);
+  if(!opened)throw new Error("roi_editor_not_found");
+  await page.waitForTimeout(1500);
+  const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="请输入"&&x.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.roi);
+  await page.waitForTimeout(500);
+  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
+  await page.waitForTimeout(6000);
+  await page.goto(urlFor("plan-list"),{timeout:60000}); await page.waitForTimeout(6000); await searchPlan(page,JOB.goodsId);
+  const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
+  await write({status:hit1?"done":"unknown",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{roi:JOB.roi},before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:hit1?`ROI：${hit1.roi}`:"未回读到计划"});
+  await closeTask();process.exit(0);
+ }
  else if(JOB.mode==="plan-create"){
   if(!JOB.goodsId)throw new Error("goodsId_required");
   await createOpen(page); await createSelect(page,JOB.goodsId);

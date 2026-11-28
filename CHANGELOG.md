@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9 — 2026-11-28
+
+- 新增 plan-budget：搜索 → editBudget1 → 改预算 → 确定 → 回读。
+- 新增 plan-roi：搜索 → editBid_<goodsId>_list_edit → 改 ROI → 确定 → 回读。
+- 实测 <商品ID-D>：预算 不限→100.00 元；ROI 4.00→4.50；状态保持推广中。
+
 ## 0.4.8 — 2026-11-28
 
 - 新增 plan-pause / plan-resume：按商品 ID 搜索 → adStatusSwitch-<adId> → 确认 → 回读。
