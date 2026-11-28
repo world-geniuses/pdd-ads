@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.15 — 2026-11-28
+
+- 新增 checkLogin：URL 含 login/passport/signin 或页面出现扫码/账号/请登录时返回 login_required。
+- 列表搜索、新建弹窗、常规页面进入前都检查登录。
+- 实测 profile 不存在：shop_not_logged_in，退出 5，不写。
+
 ## 0.4.14 — 2026-11-28
 
 - plan-create 增加已有推广拦截：推广中/暂停/审核中等返回 blocked already_promoted。

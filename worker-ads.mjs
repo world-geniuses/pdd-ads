@@ -28,6 +28,7 @@ async function createOpen(pg){
  await pg.goto("https://yingxiao.pinduoduo.com/goods/promotion/list",{timeout:60000}); await pg.waitForTimeout(6000);
  await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&t(e)==="添加推广商品").pop();if(b)b.click();});
  await pg.waitForTimeout(4000);
+ await checkLogin(pg);
 }
 async function createSelect(pg,id){
  await pg.evaluate((id)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&(e.placeholder||"").includes("商品名/ID"));if(!i)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,id);i.dispatchEvent(new Event("input",{bubbles:true}));const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&String(e.innerText||e.textContent||"").trim()==="查询").pop();if(b)b.click();},id);
@@ -71,7 +72,14 @@ async function setFastStart(pg,desired){
  await pg.waitForTimeout(2500);
  return true;
 }
+async function checkLogin(pg){
+ const x=await pg.evaluate(()=>({url:location.href,title:document.title,body:(document.body.innerText||"").slice(0,4000)}));
+ const loginUrl=/login|passport|signin/i.test(x.url);
+ const loginPage=/扫码登录|账号登录|请登录/.test(x.body)&&!/商品推广|推广数据|商家后台/.test(x.body);
+ if(loginUrl||loginPage)throw new Error("login_required:"+x.url);
+}
 async function searchPlan(pg,id){
+ await checkLogin(pg);
  const ok=await pg.evaluate((id)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&(x.placeholder||"").includes("推广名称/商品名称"));if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(id));i.dispatchEvent(new Event("input",{bubbles:true}));const b=[...document.querySelectorAll("button,span,div,a")].filter(x=>x.offsetParent&&String(x.innerText||x.textContent||"").trim()==="查询").pop();if(b)b.click();return true;},id);
  await pg.waitForTimeout(5000); return ok;
 }
@@ -328,6 +336,7 @@ try{
  const url=urlFor(JOB.mode);
  await page.goto(url,{timeout:60000}).catch(()=>{});
  await page.waitForTimeout(7000);
+ await checkLogin(page);
  const data=await page.evaluate(()=>{
   const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
   const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
