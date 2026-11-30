@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.43 — 2026-11-30
+
+- E1 `readRoi` 范围探测改条件轮询 + 低/高分别重试；`rangeUnavailable` 按 min/max 判断；`validRange` 可从 rawText 兜底解析。
+
 ## 0.4.42 — 2026-11-30
 
 - D5 `run-concurrent` BOM 正则改为 `﻿` 转义。

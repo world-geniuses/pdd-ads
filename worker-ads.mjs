@@ -125,19 +125,25 @@ async function openRoi(pg,id){
 async function readRoi(pg,original){
  const setVal=async(v)=>pg.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));i.dispatchEvent(new Event("blur",{bubbles:true}));return i.value;},v);
  const errors={};
+ let ready=false;
+ for(let i=0;i<15;i++){ready=await pg.evaluate(()=>!![...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value));if(ready)break;await pg.waitForTimeout(200);}
+ if(!ready)return null;
  const typeVal=async(v)=>{const r=await pg.evaluate(()=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);if(!i)return null;const b=i.getBoundingClientRect();return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};});if(!r)return false;await pg.mouse.click(r.x,r.y);await pg.keyboard.press("Control+A");await pg.keyboard.type(String(v));await pg.keyboard.press("Tab");return true;};
- await typeVal("0.1"); await pg.waitForTimeout(1200);
- errors.low=await pg.evaluate(()=>{const b=document.body.innerText||"";return b.split(String.fromCharCode(10)).map(x=>x.trim()).filter(x=>/需 ≥|净目标投产比需/.test(x)).slice(-3);});
- await typeVal("1000"); await pg.waitForTimeout(1200);
- errors.high=await pg.evaluate(()=>{const b=document.body.innerText||"";return b.split(String.fromCharCode(10)).map(x=>x.trim()).filter(x=>/降低至|及以下/.test(x)).slice(-3);});
+ const readErr=(src)=>pg.evaluate((s)=>{const re=new RegExp(s);const b=document.body.innerText||"";return b.split(String.fromCharCode(10)).map(x=>x.trim()).filter(x=>re.test(x)).slice(-3);},src);
+ const probe=async(v,src)=>{await typeVal(String(v));const deadline=Date.now()+3000;while(Date.now()<deadline){const lines=await readErr(src);if(lines.length)return lines;await pg.waitForTimeout(200);}return [];};
+ let lowLines=await probe("0.1","需 ≥|净目标投产比需");
+ let highLines=await probe("1000","降低至|及以下");
+ if(!lowLines.length) lowLines=await probe("0.1","需 ≥|净目标投产比需");
+ if(!highLines.length) highLines=await probe("1000","降低至|及以下");
+ errors.low=lowLines; errors.high=highLines;
  const invalidConfirm=await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};const box=[...document.querySelectorAll("div")].filter(e=>vis(e)&&t(e).includes("预计曝光")&&t(e).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];const b=box?[...box.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="确定").pop():null;const pc=String(b&&b.parentElement&&b.parentElement.className||"");return b?{disabled:!!b.disabled||b.getAttribute("aria-disabled")==="true"||String(b.className||"").includes("disabled")||pc.includes("disabled"),className:String(b.className||""),aria:b.getAttribute("aria-disabled"),parentClass:pc}:null;});
  await setVal(original); await pg.waitForTimeout(800);
  const meta=await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};let box=[...document.querySelectorAll("div")].filter(e=>vis(e)&&t(e).includes("预计曝光")&&t(e).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];for(let i=0;i<8&&box;i++){if(t(box).includes("净目标投产比"))break;box=box.parentElement;}const input=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);const btn=(label)=>{const b=[...(box||document).querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)===label).pop();return b?{disabled:!!b.disabled||String(b.className||"").includes("disabled")}:null;};const sw=[...(box||document).querySelectorAll("[role=switch],button[aria-checked],input[type=checkbox]")].filter(e=>e.offsetParent).pop();return {raw:box?t(box):"",inputValue:input?input.value:null,confirm:btn("确定"),cancel:btn("取消"),moreLink:[...document.querySelectorAll("span,a")].some(e=>e.offsetParent&&t(e)==="了解更多"),switchChecked:sw?(sw.getAttribute("aria-checked")||String(sw.checked)):null};});
  const lines=(meta.raw||"").split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
  const suggestions=[]; const re=/([\d.]+)\s+([\d.]+)\s+预计曝光\s*([+\-]?[\d.]+)(%?)\s*~\s*([+\-]?[\d.]+)(%?)/g; let m;
  while((m=re.exec(meta.raw||""))) suggestions.push({roi:Number(m[2]),baseRoi:Number(m[1]),exposureMin:Number(m[3]),exposureMax:Number(m[5]),exposureUnit:m[4]||m[6]||""});
- const low=(errors.low.join(" ").match(/需 ≥\s*([\d.]+)/)||[])[1]||null;
- const high=(errors.high.join(" ").match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||null;
+ const low=(errors.low.join(" ").match(/需 ≥\s*([\d.]+)/)||[])[1]||(meta.raw.match(/需 ≥\s*([\d.]+)/)||[])[1]||null;
+ const high=(errors.high.join(" ").match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||(meta.raw.match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||null;
  const note=(meta.raw.match(/\* 预估数据[\s\S]*?绝对值数据/)||[])[0]||null;
  const desc=(meta.raw.match(/功能生效中；[^0-9]*|开启享系统智能出价[^0-9]*/)||[])[0]?.trim()||null;
  const error=[...errors.low,...errors.high].join(" ")||null;
@@ -364,7 +370,7 @@ try{
   const rmin = roiEditor && roiEditor.validRange ? roiEditor.validRange.min : null;
   const rmax = roiEditor && roiEditor.validRange ? roiEditor.validRange.max : null;
   const outOfRange = (rmin != null && Number(JOB.roi) < rmin) || (rmax != null && Number(JOB.roi) > rmax);
-  const rangeInfo = { validRange: { min: rmin, max: rmax }, rangeUnavailable: !roiEditor };
+  const rangeInfo = { validRange: { min: rmin, max: rmax }, rangeUnavailable: !roiEditor || (rmin == null && rmax == null) };
   if (outOfRange) {
     await write({status:"needs_user_decision",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,requested:{roi:JOB.roi},constraint:{min:rmin,max:rmax},options:(roiEditor.suggestions||[]).map(x=>({value:x.roi,label:String(x.roi),exposureMin:x.exposureMin,exposureMax:x.exposureMax,unit:x.exposureUnit||""})),roiEditor,willWrite:false,message:`ROI ${JOB.roi} 超出平台范围 ${rmin??"?"}~${rmax??"?"}；请选择建议值或调整`});
     await closeTask(); process.exit(0);
