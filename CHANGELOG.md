@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.37 — 2026-11-30
+
+- `--check` 支持 goodsIds-only 自动分店；`stores.mjs` 补 `resolveShopByGoodsId`；并发汇总已含前后值。
+
 ## 0.4.36 — 2026-11-30
 
 - 新增 `run-batch-roi.mjs`、`index.mjs`、`goodsId → shop` 索引解析；`plan-roi` 填值前校验平台范围；预算/ROI 回写 `hit0.adId`；`--check` 输出 stores 候选；并发汇总补 `requested/before/after/message`；`--brief` 精简 plan-list 输出；补 plan-roi/batch-roi 示例。
