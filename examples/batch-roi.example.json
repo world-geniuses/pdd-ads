@@ -1,0 +1,11 @@
+{
+  "root": "<输出目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "storesConfig": "<stores.json>",
+  "goodsIds": [
+    "<商品ID>"
+  ],
+  "roi": 3.5,
+  "confirmWrite": true,
+  "concurrency": 2
+}

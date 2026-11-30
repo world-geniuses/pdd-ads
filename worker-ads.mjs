@@ -293,7 +293,7 @@ try{
   const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
   if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
   const target=JOB.mode==="plan-pause"?"手动暂停":"推广中";
-  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,adId:JOB.adId||null,before:hit0.status,current:{status:hit0.status,budget:hit0.budget,roi:hit0.roi},requested:{action:JOB.mode},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
+  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before:hit0.status,current:{status:hit0.status,budget:hit0.budget,roi:hit0.roi},requested:{action:JOB.mode},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
   if(hit0.status===target){await write({status:"done",mode:JOB.mode,operation:JOB.mode,goodsId:JOB.goodsId,before:hit0.status,after:hit0.status,noop:true});await closeTask();process.exit(0);}
   const rowRect=await page.evaluate((gid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const row=[...document.querySelectorAll("tr,[role=row]")].find(x=>x.offsetParent&&t(x).includes(gid));if(!row)return null;row.scrollIntoView({block:"center"});const r=row.getBoundingClientRect();return {x:Math.round(r.x+20),y:Math.round(r.y+r.height/2)};},JOB.goodsId);
   await page.waitForTimeout(1500);
@@ -323,14 +323,14 @@ try{
   const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0); const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
   if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
   const before={status:hit0.status,budget:hit0.budget,roi:hit0.roi};
-  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:JOB.adId||null,before,current:{budget:hit0.budget,roi:hit0.roi},requested:{budget:JOB.budget},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
+  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,current:{budget:hit0.budget,roi:hit0.roi},requested:{budget:JOB.budget},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
   const opened=await page.evaluate((gid)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const tr=[...document.querySelectorAll("tr,[role=row]")].find(x=>t(x).includes(gid));if(!tr)return false;const b=tr.querySelector("[data-testid=editBudget1],[class*=DayLimitPop_triggerNode]");if(b){b.click();return true;}return false;},JOB.goodsId);
   if(!opened)throw new Error("budget_editor_not_found");
   await page.waitForTimeout(1500);
   const current=await page.evaluate(()=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));return i?i.value:null;});
   const setv=await page.evaluate((v)=>{if(String(v)==="不限"){const el=[...document.querySelectorAll("span,[class*=noLimit]")].filter(x=>x.offsetParent&&String(x.innerText||x.textContent||"").trim()==="不限").pop();if(el){el.click();return "不限";}return null;}const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.type==="text"&&!String(x.placeholder||"").includes("推广名称")&&x.placeholder!=="开始日期"&&(x.value==="不限"||/^\d+(\.\d+)?$/.test(x.value)||x.placeholder==="不限"));if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.budget);
   await page.waitForTimeout(500);
-  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
+  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button")].filter(x=>x.offsetParent&&t(x)==="确定");const pick=b.find(x=>String(x.className||"").includes("anq-btn-primary"))||b.pop();if(pick)pick.click();});
   await page.waitForTimeout(3000);
   await searchPlan(page,JOB.goodsId);
   await page.waitForTimeout(2000);
@@ -338,8 +338,8 @@ try{
   const wantB=String(JOB.budget)==="不限"?"不限":Number(JOB.budget);
   const gotB=hit1?.budget;
   const appliedB=wantB==="不限"?gotB==="不限":(gotB!=null&&Number(String(gotB).replace(/[^\d.]/g,""))===wantB);
-  await write({status:appliedB?"done":"failed",error:appliedB?null:"budget_not_applied",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{budget:JOB.budget},current,before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:appliedB?`预算：${hit1.budget}`:`预算未生效，当前仍为 ${gotB||"未知"}`});
-  await logLedger("ads-budget",JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,appliedB?"success":"failed",hit1?.title||hit0.title);
+  await write({status:appliedB?"done":"failed",error:appliedB?null:"budget_not_applied",mode:"plan-budget",operation:"plan-budget",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,requested:{budget:JOB.budget},current,before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:appliedB?`预算：${hit1.budget}`:`预算未生效，当前仍为 ${gotB||"未知"}`});
+  await logLedger("ads-budget",hit0.adId||JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,appliedB?"success":"failed",hit1?.title||hit0.title);
   await closeTask();process.exit(0);
  }
 
@@ -349,20 +349,32 @@ try{
   const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0); const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
   if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
   const before={status:hit0.status,budget:hit0.budget,roi:hit0.roi};
-  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:JOB.adId||null,before,current:{budget:hit0.budget,roi:hit0.roi},requested:{roi:JOB.roi},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
+  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,current:{budget:hit0.budget,roi:hit0.roi},requested:{roi:JOB.roi},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
   const opened=await page.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},JOB.goodsId);
   if(!opened)throw new Error("roi_editor_not_found");
   await page.waitForTimeout(1500);
+  const roiEditor = await readRoi(page, hit0.roi).catch(() => null);
+  const rmin = roiEditor && roiEditor.validRange ? roiEditor.validRange.min : null;
+  const rmax = roiEditor && roiEditor.validRange ? roiEditor.validRange.max : null;
+  const outOfRange = (rmin != null && Number(JOB.roi) < rmin) || (rmax != null && Number(JOB.roi) > rmax);
+  if (outOfRange) {
+    await write({status:"needs_user_decision",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,requested:{roi:JOB.roi},constraint:{min:rmin,max:rmax},options:(roiEditor.suggestions||[]).map(x=>({value:x.roi,label:String(x.roi),exposureMin:x.exposureMin,exposureMax:x.exposureMax})),roiEditor,willWrite:false,message:`ROI ${JOB.roi} 超出平台范围 ${rmin??"?"}~${rmax??"?"}；请选择建议值或调整`});
+    await closeTask(); process.exit(0);
+  }
   const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="请输入"&&x.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.roi);
   await page.waitForTimeout(500);
-  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)==="确定").pop();if(b)b.click();});
+  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button")].filter(x=>x.offsetParent&&t(x)==="确定");const pick=b.find(x=>String(x.className||"").includes("anq-btn-primary"))||b.pop();if(pick)pick.click();});
+  await page.waitForTimeout(1200);
+  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button")].filter(x=>x.offsetParent&&/仍要设置|仍要修改|确认修改|继续修改/.test(t(x))).pop();if(b)b.click();});
+  await page.waitForTimeout(1200);
+  await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button")].filter(x=>x.offsetParent&&/暂不升级|仅修改|不升级/.test(t(x))).pop();if(b)b.click();});
   await page.waitForTimeout(3000);
   await searchPlan(page,JOB.goodsId);
   await page.waitForTimeout(2000);
   const rows1=await collectPlanRows(page); const plans1=parsePlans(rows1); const hit1=plans1.find(x=>x.goodsId===String(JOB.goodsId))||null;
   const appliedR=hit1!=null&&Number(hit1.roi)===Number(JOB.roi);
-  await write({status:appliedR?"done":"failed",error:appliedR?null:"roi_not_applied",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:JOB.adId||null,requested:{roi:JOB.roi},before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:appliedR?`ROI：${hit1.roi}`:`ROI 未生效，当前仍为 ${hit1?.roi||"未知"}`});
-  await logLedger("ads-roi",JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,appliedR?"success":"failed",hit1?.title||hit0.title);
+  await write({status:appliedR?"done":"failed",error:appliedR?null:"roi_not_applied",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,requested:{roi:JOB.roi},before,after:hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,message:appliedR?`ROI：${hit1.roi}`:`ROI 未生效，当前仍为 ${hit1?.roi||"未知"}`});
+  await logLedger("ads-roi",hit0.adId||JOB.adId||null,before,hit1?{status:hit1.status,budget:hit1.budget,roi:hit1.roi}:null,appliedR?"success":"failed",hit1?.title||hit0.title);
   await closeTask();process.exit(0);
  }
 

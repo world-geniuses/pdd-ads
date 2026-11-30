@@ -1,0 +1,12 @@
+{
+  "mode": "plan-roi",
+  "root": "<输出目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "storesConfig": "<stores.json>",
+  "shops": [
+    "<店铺A>"
+  ],
+  "goodsId": "<商品ID>",
+  "roi": 3.5,
+  "confirmWrite": false
+}

@@ -26,7 +26,7 @@ description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pin
 - `plan-detail`：逐计划详情，返回 `details[]`（基本信息 + 创意/推广诊断/操作记录）
 - `plan-pause` / `plan-resume`：暂停/恢复，按商品 ID 搜索定位；`confirmWrite:true` 才执行，否则只预览当前状态
 - `plan-budget`：改日预算；`confirmWrite:true` 才执行，否则只预览当前预算
-- `plan-roi`：改净目标投产比；`confirmWrite:true` 才执行，否则只预览当前 ROI
+- `plan-roi`：改净目标投产比；`confirmWrite:true` 才执行，否则只预览当前 ROI。填值前读平台范围，超范围返回 `needs_user_decision`
 - `plan-create`：新建推广。默认 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI。
 - `plan-delete`：删除推广，默认只打开删除确认框；`confirmDelete:true` 才真删，删除后重新搜索回读。
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
@@ -53,7 +53,7 @@ space   = 并发单位，一个 job 一个 space
 page    = space 内的操作页；同一 space 的标签页不并发
 ```
 
-- 同一个 profile 可以并发，但每个 job 必须独立 `space`。
+- 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作建议同 profile 同时只跑 1~2 条；遇到 `rate_limited` 不自动重试。
 - 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
 - 不同 profile 天然独立 space，也可以并发。
 - 同一个 `goodsId` 必须加商品锁，不能两个 job 同时改同一条计划。
@@ -74,6 +74,36 @@ node run-batch.mjs batch.json
 ```
 
 `goodsIds` 先全量预检，全部通过后逐条创建；预检失败不写，创建失败即停，默认每条间隔 15 秒。写阶段必须 `confirmBatch:true`，否则只输出预检结果并 exit 3。
+
+## 批量改 ROI
+
+```bash
+node run-batch-roi.mjs batch-roi.json
+```
+
+```json
+{
+  "root": "<输出目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "storesConfig": "<stores.json>",
+  "goodsIds": ["<商品ID>"],
+  "roi": 3.5,
+  "confirmWrite": true,
+  "concurrency": 2
+}
+```
+
+- 先按 `索引/商品索引.json` 精确反查 `goodsId → shop`；未命中会返回 `unknown_shop` 并给建档命令。
+- 按店铺分组，复用 `run-concurrent`，一 job 一 space。
+- 必须 `confirmWrite:true`；逐条返回 `requested/before/after/adId/status`。
+
+## 商品建档 / 索引
+
+```bash
+node index.mjs add --shop <店铺> --goods-id <ID>[,<ID>...] [--goods-name "<商品名>"]
+```
+
+新商品第一次操作前可先建档；写成功后 `recordResult` 也会自动补索引。
 
 ## 用法
 
@@ -97,7 +127,7 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 
 ## 输出
 
-`<root>/_runs/<runId>/<店铺>.json` + `report.json`；CLI 同时输出完整 `RESULT_JSON=`，不截断。plan-list 的 `plans[]` 含逐计划全字段。
+`<root>/_runs/<runId>/<店铺>.json` + `report.json`；CLI 默认输出完整 `RESULT_JSON=`，不截断。plan-list 可加 `--brief`（或配置 `"brief":true`）只输出精简计划表。plan-list 的 `plans[]` 含逐计划全字段。
 
 ## 安全边界
 

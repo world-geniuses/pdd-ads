@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.36 — 2026-11-30
+
+- 新增 `run-batch-roi.mjs`、`index.mjs`、`goodsId → shop` 索引解析；`plan-roi` 填值前校验平台范围；预算/ROI 回写 `hit0.adId`；`--check` 输出 stores 候选；并发汇总补 `requested/before/after/message`；`--brief` 精简 plan-list 输出；补 plan-roi/batch-roi 示例。
+
 ## 0.4.35 — 2026-11-30
 
 - 新增 ego 存在性预检与 child `error` 兜底：假绝对路径/假裸命令都报 `ego_not_found` exit 3，不再 spawn ENOENT 堆栈。`storesConfig` 读取错误不再静默。SKILL 前置改为“可只写店铺名”。

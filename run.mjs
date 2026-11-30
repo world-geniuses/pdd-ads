@@ -24,6 +24,7 @@ async function readConfig(file) {
   catch (e) { console.error("配置 JSON 解析失败: " + file + " | " + e.message); process.exit(2); }
 }
 const CFG = await readConfig(CFG_PATH);
+const BRIEF = process.argv.includes("--brief") || CFG.brief === true;
 const HOME=os.homedir(), SELF_DIR=path.dirname(fileURLToPath(import.meta.url));
 const WORKER=path.join(SELF_DIR,"worker-ads.mjs").replaceAll("\\","/");
 function findEgo(){for(const c of [path.join(HOME,".local","share","ego","active_version_dir","ego-browser.exe"),path.join(HOME,".local","bin","ego-browser.exe")])if(existsSync(c))return c;return "ego-browser";}
@@ -36,6 +37,9 @@ try{if(CFG.ledgerRoot&&CFG.persistLedgerRoot!==false)saveLedgerRoot(LEDGER_ROOT)
 const RUN_ID=CFG.runId||"ads-"+stamp, RUN_DIR=ROOT+"/_runs/"+RUN_ID;
 const WRITE_MODES=["plan-create","plan-pause","plan-resume","plan-budget","plan-roi","plan-delete"];
 if(WRITE_MODES.includes(MODE)&&!LEDGER_ROOT){console.error("ledger_root_required: 写操作前请配置 ledgerRoot");process.exit(3);}
+if(["plan-pause","plan-resume","plan-budget","plan-roi","plan-delete"].includes(MODE)&&!CFG.goodsId){console.error("goodsId_required: 该模式需要单个 goodsId；批量 ROI 用 run-batch-roi.mjs");process.exit(2);}
+if(MODE==="plan-roi"&&CFG.roi===undefined){console.error("roi_required");process.exit(2);}
+if(MODE==="plan-budget"&&CFG.budget===undefined){console.error("budget_required");process.exit(2);}
 let shops=(CFG.shops||[]).map(s=>typeof s==="string"?{shop:s}:s).filter(s=>s&&s.shop);
 const storeRes = await resolveShops(shops, { cfg: CFG, recordRoot: ROOT });
 shops = storeRes.shops;
@@ -63,7 +67,10 @@ for(let i=0;i<shops.length;i++){
  const wallSec=Number(((Date.now()-t0)/1000).toFixed(1));
  done.push({shop:s.shop,wallSec,...result});
  console.log("DONE "+s.shop+" status="+(result.status||"?")+" wall="+wallSec+"s"+(result.error?" err="+result.error:""));
- console.log("RESULT_JSON="+JSON.stringify(result));
+ if(BRIEF){
+  const plans=(result.plans||[]).map(p=>({goodsId:p.goodsId,title:p.title,status:p.status,budget:p.budget,roi:p.roi,adId:p.adId}));
+  console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,planCount:result.planCount,plans}));
+ } else console.log("RESULT_JSON="+JSON.stringify(result));
 }
 const report={runId:RUN_ID,mode:MODE,root:ROOT,stores:done};
 await fs.writeFile(RUN_DIR+"/report.json",JSON.stringify(report,null,1),"utf8");

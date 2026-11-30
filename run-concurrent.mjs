@@ -102,7 +102,7 @@ async function runJob(job){
   }
   const reportPath=path.join(ROOT,"_runs",runId,"report.json");
   let s=null; try{s=JSON.parse(await fs.readFile(reportPath,"utf8")).stores[0];}catch{}
-  return s?{jobId:job.idx,shop:job.shop,profile:job.profile,goodsId:job.goodsId||"",mode:job.mode||"",status:s.status,created:!!s.created,deleted:!!s.deleted,adId:s.adId||s.after?.adId||null,error:s.error||null,wallSec:Number(((Date.now()-t0)/1000).toFixed(1))}:{jobId:job.idx,shop:job.shop,profile:job.profile,goodsId:job.goodsId||"",mode:job.mode||"",status:"failed",created:false,deleted:false,adId:null,error:"no_report",wallSec:Number(((Date.now()-t0)/1000).toFixed(1))};
+  return s?{jobId:job.idx,shop:job.shop,profile:job.profile,goodsId:job.goodsId||"",mode:job.mode||"",status:s.status,created:!!s.created,deleted:!!s.deleted,adId:s.adId||s.after?.adId||null,requested:s.requested||null,before:s.before||null,after:s.after||null,message:s.message||null,error:s.error||null,wallSec:Number(((Date.now()-t0)/1000).toFixed(1))}:{jobId:job.idx,shop:job.shop,profile:job.profile,goodsId:job.goodsId||"",mode:job.mode||"",status:"failed",created:false,deleted:false,adId:null,requested:null,before:null,after:null,message:null,error:"no_report",wallSec:Number(((Date.now()-t0)/1000).toFixed(1))};
  });
 }
 const results=new Array(jobs.length); let next=0;
