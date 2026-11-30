@@ -53,7 +53,7 @@ space   = 并发单位，一个 job 一个 space
 page    = space 内的操作页；同一 space 的标签页不并发
 ```
 
-- 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作避免同 profile 高并发；遇到 `rate_limited` 不自动重试。
+- 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作避免同 profile 高并发；`perProfileLimit` 默认 2；遇到 `rate_limited` 不自动重试。
 - 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
 - 不同 profile 天然独立 space，也可以并发。
 - 同一个 `goodsId` 必须加商品锁，不能两个 job 同时改同一条计划。
@@ -95,7 +95,8 @@ node run-batch-roi.mjs batch-roi.json
 
 - 先按 `索引/商品索引.json` 精确反查 `goodsId → shop`；未命中会返回 `unknown_shop` 并给建档命令。
 - 按店铺分组，复用 `run-concurrent`，一 job 一 space。
-- 必须 `confirmWrite:true`；逐条返回 `requested/before/after/adId/status`。
+- `confirmWrite:false` 只打印 `preview`（分店、当前 ROI、stale），不启动浏览器，exit 3。
+- `confirmWrite:true` 才逐条写；返回 `requested/before/after/adId/status`。
 
 ## 商品建档 / 索引
 
@@ -104,6 +105,10 @@ node index.mjs add --shop <店铺> --goods-id <ID>[,<ID>...] [--goods-name "<商
 ```
 
 新商品第一次操作前可先建档；写成功后 `recordResult` 也会自动补索引。
+
+## 账本索引
+
+`索引/商品索引.json` 由 `updateIndex` 加锁维护，禁止手改。
 
 ## 老链接发现（只读）
 
@@ -114,7 +119,8 @@ node discover-goods.mjs --goods-id <ID>[,<ID>...] --stores-config <stores.json>
 ```
 
 - 只跑 `plan-list`，不写任何东西。
-- 输出 `found[]`：`shop/profile/adId/title/status/roi/budget`。
+- 输出 `found[]`：`shop/profile/adId/title/status/roi/budget`；profile 由 stores 映射回填。
+- 任一店铺 `failed` 时透传原始 error，exit 5。
 - 未找到返回 `not_found` / exit 3，不猜店铺。
 - 找到后可再跑 `node index.mjs add --shop <店铺> --goods-id <ID>` 建档。
 

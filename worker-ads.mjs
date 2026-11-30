@@ -134,8 +134,8 @@ async function readRoi(pg,original){
  await setVal(original); await pg.waitForTimeout(800);
  const meta=await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};let box=[...document.querySelectorAll("div")].filter(e=>vis(e)&&t(e).includes("预计曝光")&&t(e).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];for(let i=0;i<8&&box;i++){if(t(box).includes("净目标投产比"))break;box=box.parentElement;}const input=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);const btn=(label)=>{const b=[...(box||document).querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)===label).pop();return b?{disabled:!!b.disabled||String(b.className||"").includes("disabled")}:null;};const sw=[...(box||document).querySelectorAll("[role=switch],button[aria-checked],input[type=checkbox]")].filter(e=>e.offsetParent).pop();return {raw:box?t(box):"",inputValue:input?input.value:null,confirm:btn("确定"),cancel:btn("取消"),moreLink:[...document.querySelectorAll("span,a")].some(e=>e.offsetParent&&t(e)==="了解更多"),switchChecked:sw?(sw.getAttribute("aria-checked")||String(sw.checked)):null};});
  const lines=(meta.raw||"").split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
- const suggestions=[]; const re=/(\d+\.\d+)\s+预计曝光\s+([\d,]+)\s*~\s*([\d,]+)/g; let m;
- while((m=re.exec(meta.raw||""))) suggestions.push({roi:Number(m[1]),exposureMin:Number(m[2].replace(/,/g,"")),exposureMax:Number(m[3].replace(/,/g,""))});
+ const suggestions=[]; const re=/([\d.]+)\s+([\d.]+)\s+预计曝光\s*([+\-]?[\d.]+)(%?)\s*~\s*([+\-]?[\d.]+)(%?)/g; let m;
+ while((m=re.exec(meta.raw||""))) suggestions.push({roi:Number(m[1]),exposureMin:Number(m[3]),exposureMax:Number(m[5]),exposureUnit:m[4]||m[6]||""});
  const low=(errors.low.join(" ").match(/需 ≥\s*([\d.]+)/)||[])[1]||null;
  const high=(errors.high.join(" ").match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||null;
  const note=(meta.raw.match(/\* 预估数据[\s\S]*?绝对值数据/)||[])[0]||null;
@@ -212,7 +212,7 @@ function parsePlans(rows){
   const roi=(text.match(/净目标投产比\s*：?\s*([\d.]+)/)||[])[1]||null;
   const metrics={};
   PLAN_METRICS.forEach((name,i)=>{metrics[name]=(r.cells||[])[5+i]||null;});
-  const adId=r.switchId?String(r.switchId).replace("adStatusSwitch-",""):null;
+  const adId=(r.switchId?String(r.switchId).replace("adStatusSwitch-",""):null)||((text.match(/adId[=:](\d+)/)||[])[1]||null);
   return {goodsId,adId,title,status,budget,roi,metrics,cells:r.cells||[],text};
  }).filter(x=>x.goodsId);
 }
@@ -349,7 +349,6 @@ try{
   const rows0=await collectPlanRows(page); const plans0=parsePlans(rows0); const hit0=plans0.find(x=>x.goodsId===String(JOB.goodsId));
   if(!hit0)throw new Error("plan_not_found:"+JOB.goodsId);
   const before={status:hit0.status,budget:hit0.budget,roi:hit0.roi};
-  if(JOB.confirmWrite!==true){await write({status:"needs_user_input",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,current:{budget:hit0.budget,roi:hit0.roi},requested:{roi:JOB.roi},willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});await closeTask();process.exit(0);}
   const opened=await page.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},JOB.goodsId);
   if(!opened)throw new Error("roi_editor_not_found");
   await page.waitForTimeout(1500);
@@ -357,8 +356,13 @@ try{
   const rmin = roiEditor && roiEditor.validRange ? roiEditor.validRange.min : null;
   const rmax = roiEditor && roiEditor.validRange ? roiEditor.validRange.max : null;
   const outOfRange = (rmin != null && Number(JOB.roi) < rmin) || (rmax != null && Number(JOB.roi) > rmax);
+  const rangeInfo = { validRange: { min: rmin, max: rmax }, rangeUnavailable: !roiEditor };
   if (outOfRange) {
-    await write({status:"needs_user_decision",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,requested:{roi:JOB.roi},constraint:{min:rmin,max:rmax},options:(roiEditor.suggestions||[]).map(x=>({value:x.roi,label:String(x.roi),exposureMin:x.exposureMin,exposureMax:x.exposureMax})),roiEditor,willWrite:false,message:`ROI ${JOB.roi} 超出平台范围 ${rmin??"?"}~${rmax??"?"}；请选择建议值或调整`});
+    await write({status:"needs_user_decision",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,requested:{roi:JOB.roi},constraint:{min:rmin,max:rmax},options:(roiEditor.suggestions||[]).map(x=>({value:x.roi,label:String(x.roi),exposureMin:x.exposureMin,exposureMax:x.exposureMax,unit:x.exposureUnit||""})),roiEditor,willWrite:false,message:`ROI ${JOB.roi} 超出平台范围 ${rmin??"?"}~${rmax??"?"}；请选择建议值或调整`});
+    await closeTask(); process.exit(0);
+  }
+  if (JOB.confirmWrite !== true) {
+    await write({status:"needs_user_input",mode:"plan-roi",operation:"plan-roi",goodsId:JOB.goodsId,adId:hit0.adId||JOB.adId||null,before,current:{budget:hit0.budget,roi:hit0.roi},requested:{roi:JOB.roi},rangeInfo,willWrite:false,message:"预览：未执行；确认后加 confirmWrite:true"});
     await closeTask(); process.exit(0);
   }
   const setv=await page.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="请输入"&&x.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return i.value;},JOB.roi);

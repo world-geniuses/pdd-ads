@@ -68,9 +68,13 @@ for(let i=0;i<shops.length;i++){
  done.push({shop:s.shop,wallSec,...result});
  console.log("DONE "+s.shop+" status="+(result.status||"?")+" wall="+wallSec+"s"+(result.error?" err="+result.error:""));
  if(BRIEF){
-  const plans=(result.plans||[]).map(p=>({goodsId:p.goodsId,title:p.title,status:p.status,budget:p.budget,roi:p.roi,adId:p.adId}));
-  console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,planCount:result.planCount,plans}));
- } else console.log("RESULT_JSON="+JSON.stringify(result));
+  if((Array.isArray(result.plans)&&result.plans.length)||MODE==="plan-list"){
+   console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,planCount:result.planCount,plans:(result.plans||[]).map(p=>({goodsId:p.goodsId,title:p.title,status:p.status,budget:p.budget,roi:p.roi,adId:p.adId}))}));
+  } else if(MODE==="report"){
+   console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,products:result.reportProducts||[]}));
+  } else {
+   console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,mode:result.mode,goodsId:result.goodsId,adId:result.adId,requested:result.requested,before:result.before,after:result.after,constraint:result.constraint,message:result.message}));
+  } } else console.log("RESULT_JSON="+JSON.stringify(result));
 }
 const report={runId:RUN_ID,mode:MODE,root:ROOT,stores:done};
 await fs.writeFile(RUN_DIR+"/report.json",JSON.stringify(report,null,1),"utf8");

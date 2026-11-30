@@ -6,7 +6,15 @@ import path from "node:path";
 import { createLock } from "./lock-utils.mjs";
 const CFG_PATH=process.argv[2];
 if(!CFG_PATH){console.error("用法: node run-concurrent.mjs <config.json>");process.exit(2);}
-const CFG=JSON.parse(await fs.readFile(CFG_PATH,"utf8"));
+async function readConfig(file) {
+ let text;
+ try { text = await fs.readFile(file, "utf8"); }
+ catch (e) { console.error((e && e.code === "ENOENT" ? "配置文件不存在: " : "配置读取失败: ") + file + (e && e.code !== "ENOENT" ? " | " + e.message : "")); process.exit(2); }
+ text = text.replace(/^﻿/, "");
+ try { return JSON.parse(text); }
+ catch (e) { console.error("配置 JSON 解析失败: " + file + " | " + e.message); process.exit(2); }
+}
+const CFG = await readConfig(CFG_PATH);
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 const SELF=path.dirname(fileURLToPath(import.meta.url));
 const RUN=path.join(SELF,"run.mjs");
@@ -105,8 +113,19 @@ async function runJob(job){
   return s?{jobId:job.idx,shop:job.shop,profile:job.profile,goodsId:job.goodsId||"",mode:job.mode||"",status:s.status,created:!!s.created,deleted:!!s.deleted,adId:s.adId||s.after?.adId||null,requested:s.requested||null,before:s.before||null,after:s.after||null,message:s.message||null,error:s.error||null,wallSec:Number(((Date.now()-t0)/1000).toFixed(1))}:{jobId:job.idx,shop:job.shop,profile:job.profile,goodsId:job.goodsId||"",mode:job.mode||"",status:"failed",created:false,deleted:false,adId:null,requested:null,before:null,after:null,message:null,error:"no_report",wallSec:Number(((Date.now()-t0)/1000).toFixed(1))};
  });
 }
+const profileActive = new Map();
+async function acquireProfile(profile) {
+  const limit = Math.max(1, Number(CFG.perProfileLimit || 2));
+  const key = String(profile || "_");
+  while ((profileActive.get(key) || 0) >= limit) await sleep(200);
+  profileActive.set(key, (profileActive.get(key) || 0) + 1);
+}
+function releaseProfile(profile) {
+  const key = String(profile || "_");
+  profileActive.set(key, Math.max(0, (profileActive.get(key) || 0) - 1));
+}
 const results=new Array(jobs.length); let next=0;
-async function worker(){while(true){const i=next++;if(i>=jobs.length)return;results[i]=await runJob(jobs[i]);console.log("CONCURRENT_ITEM="+JSON.stringify(results[i]));}}
+async function worker(){while(true){const i=next++;if(i>=jobs.length)return;await acquireProfile(jobs[i].profile);try{results[i]=await runJob(jobs[i]);}finally{releaseProfile(jobs[i].profile);}console.log("CONCURRENT_ITEM="+JSON.stringify(results[i]));}}
 await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
 const ok=results.every(r=>r.status==="done");
 const final={batchId:"concurrent-"+stamp+"-"+process.pid,concurrency:limit,ok,results,succeeded:results.filter(r=>r.status==="done"),failed:results.filter(r=>r.status!=="done")};

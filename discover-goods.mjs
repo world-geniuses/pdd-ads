@@ -27,6 +27,7 @@ try {
 }
 const shops = rows.filter((x) => x && x.shop && x.profile && x.enabled !== false).map((x) => ({ shop: String(x.shop), profile: String(x.profile) }));
 if (!shops.length) { console.error("stores_empty: " + storesPath); process.exit(3); }
+const profileByShop = new Map(shops.map((x) => [x.shop, x.profile]));
 const runId = "discover-" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const runDir = path.join(root, "_runs", runId);
 const cfgPath = path.join(runDir, "config.json");
@@ -37,13 +38,14 @@ const code = await new Promise((r) => child.on("exit", r));
 let report = null;
 try { report = JSON.parse(await fs.readFile(path.join(runDir, "report.json"), "utf8")); } catch {}
 if (!report) { console.error("discover_report_missing: " + path.join(runDir, "report.json")); process.exit(5); }
+if ((report.stores || []).some((x) => x.status === "failed")) { console.log(JSON.stringify({ ok:false, status:"failed", error:(report.stores.find((x)=>x.status==="failed")||{}).error || "store_failed", report:path.join(runDir,"report.json") },null,1)); process.exit(5); }
 const found = [];
 const missing = [];
 for (const id of ids) {
   let hit = null;
   for (const store of report.stores || []) {
     const plan = (store.plans || []).find((p) => String(p.goodsId) === String(id));
-    if (plan) { hit = { goodsId: String(id), shop: store.shop, profile: store.profile || null, adId: plan.adId || null, title: plan.title || null, status: plan.status || null, roi: plan.roi || null, budget: plan.budget || null }; break; }
+    if (plan) { hit = { goodsId: String(id), shop: store.shop, profile: profileByShop.get(store.shop) || null, adId: plan.adId || null, title: plan.title || null, status: plan.status || null, roi: plan.roi || null, budget: plan.budget || null }; break; }
   }
   if (hit) found.push(hit); else missing.push(String(id));
 }

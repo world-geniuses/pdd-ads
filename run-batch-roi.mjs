@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { resolveLedgerRoot, resolveShopByGoodsId } from "./product-ledger.mjs";
+import { resolveLedgerRoot, resolveShopByGoodsId, readState } from "./product-ledger.mjs";
 import { resolveShops } from "./stores.mjs";
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
@@ -19,11 +19,10 @@ async function readConfig(file) {
 const CFG = await readConfig(CFG_PATH);
 const root = String(CFG.root || process.env.PDD_ADS_ROOT || path.join(process.cwd(), "ads-output")).replace(/\\/g, "/").replace(/\/$/, "");
 const ledgerRoot = resolveLedgerRoot(CFG);
-const ids = (CFG.goodsIds || []).map(String);
+const ids = [...new Set((CFG.goodsIds || []).map(String))];
 const roi = Number(CFG.roi);
 if (!ids.length) { console.error("goodsIds_missing"); process.exit(3); }
 if (!Number.isFinite(roi)) { console.error("roi_missing"); process.exit(3); }
-if (CFG.confirmWrite !== true) { console.error("confirmWrite_required: 批量改 ROI 需要 confirmWrite:true"); process.exit(3); }
 if (!ledgerRoot) { console.error("ledger_root_required"); process.exit(3); }
 
 const unknown = [];
@@ -31,6 +30,7 @@ const byShop = new Map();
 for (const id of ids) {
   const r = await resolveShopByGoodsId(ledgerRoot, id);
   if (!r.shop) { unknown.push(id); continue; }
+  if (r.conflict) console.error("WARN 多店命中 " + id + ": " + r.matches.map((x) => x.shop).join(","));
   if (!byShop.has(r.shop)) byShop.set(r.shop, []);
   byShop.get(r.shop).push(id);
 }
@@ -49,6 +49,15 @@ if (storeRes.unresolved.length) {
   process.exit(3);
 }
 const profileByShop = new Map(storeRes.shops.map((s) => [s.shop, s.profile]));
+if (CFG.confirmWrite !== true) {
+  const items = [];
+  for (const [shop, goodsIds] of byShop) for (const goodsId of goodsIds) {
+    const st = await readState(ledgerRoot, shop, goodsId).catch(() => null);
+    items.push({ shop, goodsId, currentRoi: st?.ads?.roi ?? null, status: st?.ads?.status ?? null, lastVerifiedAt: st?.ads?.lastVerifiedAt ?? null, stale: st?.stale ?? null });
+  }
+  console.log(JSON.stringify({ ok: true, status: "preview", willWrite: false, roi, grouped: [...byShop.entries()].map(([shop, goodsIds]) => ({ shop, goodsIds })), items, concurrency: Number(CFG.concurrency || 2), hint: "确认执行请加 confirmWrite:true" }, null, 1));
+  process.exit(3);
+}
 const jobs = [];
 for (const [shop, goodsIds] of byShop) {
   for (const goodsId of goodsIds) jobs.push({ shop, profile: profileByShop.get(shop), mode: "plan-roi", goodsId, roi, confirmWrite: true });
@@ -61,7 +70,7 @@ const outCfg = {
   root,
   ledgerRoot,
   storesConfig: CFG.storesConfig,
-  concurrency: Number(CFG.concurrency || 3),
+  concurrency: Number(CFG.concurrency || 2),
   staggerMs: Number(CFG.staggerMs || 1500),
   jobTimeoutSec: Number(CFG.jobTimeoutSec || 220),
   jobs,

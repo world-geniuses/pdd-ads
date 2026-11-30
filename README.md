@@ -17,3 +17,15 @@ git clone https://github.com/world-geniuses/pdd-ads.git ~/.agents/skills/pdd-ads
 ## 边界
 
 默认只读/预览。写操作必须显式确认：`confirmCreate`（新建）、`confirmWrite`（暂停/恢复/改预算/改 ROI）、`confirmDelete`（删除）、`confirmBatch`（批量写阶段）。不传确认时只输出当前值/计划，不写。
+
+## 常用入口
+
+```bash
+node run.mjs config.json --brief          # plan-list 精简输出
+node run.mjs plan-roi.json                # 单条 ROI（预览/写）
+node run-batch-roi.mjs batch-roi.json     # 批量 ROI
+node index.mjs add --shop <店铺> --goods-id <ID>
+node discover-goods.mjs --goods-id <ID> --stores-config <stores.json>
+```
+
+Windows 下建议用 `node` 读 `report.json`，不要用 PowerShell `Get-Content -Raw | ConvertFrom-Json`；配置文件避免 BOM（skill 会剥，但外部工具未必）。

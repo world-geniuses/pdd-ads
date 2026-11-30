@@ -3,12 +3,14 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { createLock } from "./lock-utils.mjs";
 
 const SCHEMA_VERSION = 1;
 const DEFAULT_SKILL = "pdd-ads";
 const STALE_HOURS = 24;
 const PENDING_BLOCK_MIN = 30;
 const WRITE_ACTIONS = new Set(["ads-create", "ads-pause", "ads-resume", "ads-budget", "ads-roi", "ads-delete"]);
+const withIndexLock = createLock("pdd-shared-index", "index_lock_timeout", (root) => Buffer.from(String(root).replace(/\\/g, "/").toLowerCase()).toString("hex"));
 const SHARED_CONFIG = String(process.env.PDD_LEDGER_CONFIG || path.join(process.env.USERPROFILE || os.homedir(), ".config", "pdd", "ledger.json")).replace(/\\/g, "/");
 function readSharedRoot() {
   try {
@@ -89,14 +91,16 @@ function applyResult(state, event) {
 async function updateIndex(root, state, event) {
   const dir = path.join(root, "索引"); await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, "商品索引.json");
-  let index = { updatedAt: "", entries: [] };
-  try { index = JSON.parse(await fs.readFile(file, "utf8")); } catch {}
-  if (!Array.isArray(index.entries)) index.entries = [];
-  const hit = index.entries.find((x) => x.shop === state.shop && String(x.goodsId) === String(state.goodsId));
-  const entry = { shop: state.shop, goodsId: String(state.goodsId), goodsName: state.goodsName || "", lifecycleStatus: state.lifecycleStatus, lastAction: event.action, lastTime: event.timeLocal, activeActivities: (state.activeActivities || []).length, lastEventId: state.lastEventId };
-  if (hit) Object.assign(hit, entry); else index.entries.push(entry);
-  index.updatedAt = new Date().toISOString();
-  await atomicWrite(file, JSON.stringify(index, null, 1));
+  return withIndexLock(root, async () => {
+    let index = { updatedAt: "", entries: [] };
+    try { index = JSON.parse(await fs.readFile(file, "utf8")); } catch {}
+    if (!Array.isArray(index.entries)) index.entries = [];
+    const hit = index.entries.find((x) => x.shop === state.shop && String(x.goodsId) === String(state.goodsId));
+    const entry = { shop: state.shop, goodsId: String(state.goodsId), goodsName: state.goodsName || "", lifecycleStatus: state.lifecycleStatus, lastAction: event.action, lastTime: event.timeLocal, activeActivities: (state.activeActivities || []).length, lastEventId: state.lastEventId };
+    if (hit) Object.assign(hit, entry); else index.entries.push(entry);
+    index.updatedAt = new Date().toISOString();
+    await atomicWrite(file, JSON.stringify(index, null, 1));
+  });
 }
 async function appendEvent(root, event) {
   const dir = productDir(root, event.shop, event.goodsId);
@@ -196,7 +200,7 @@ export async function resolveShopByGoodsId(root, goodsId) {
   const hits = (await readIndex(root)).filter((e) => String(e.goodsId) === id);
   if (hits.length) {
     hits.sort((a, b) => String(b.lastTime || "").localeCompare(String(a.lastTime || "")));
-    return { shop: hits[0].shop, source: "index", matches: hits };
+    return { shop: hits[0].shop, source: "index", matches: hits, conflict: hits.length > 1 };
   }
   let shops = [];
   try { shops = await fs.readdir(path.join(root, "商品")); } catch {}

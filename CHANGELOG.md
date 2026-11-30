@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.40 — 2026-11-30
+
+- F01 索引更新加锁；F01b `repair-index.mjs`；F02 run-concurrent BOM；F03 批量 ROI 预览；F04 plan-roi 预览范围；F05 建议档百分比；F06 去重/默认并发/perProfileLimit；F07 discover profile/失败透传；F08 多店冲突告警；F09 check degraded/ledgerRoot 守卫；F10 `--brief` 按模式；F11 adId 兜底。
+
 ## 0.4.39 — 2026-11-30
 
 - 并发文档口径改为“写操作避免同 profile 高并发；遇到 rate_limited 不自动重试”，去掉固定 1~2 条建议值。
