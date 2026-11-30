@@ -1,9 +1,9 @@
 ---
 name: pdd-ads
-description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pinduoduo.com，读取账户概况、推广计划列表、商品推广报表，输出余额/花费/ROI/成交/异常诊断；默认只读，不改预算、不改出价、不新建计划。Use when 用户要看拼多多推广数据、推广计划、花费/ROI，或诊断低出价、暂停、预算不足。Negative：不自动改预算/出价、不暂停/恢复、不新建计划、不代登录。
+description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pinduoduo.com，读取账户概况、推广计划列表、商品推广报表；支持新建/暂停/恢复/改预算/改 ROI/删除推广。默认预览，真实写操作必须显式确认，写前读当前值，写后回读验证。Use when 用户要看拼多多推广数据、推广计划、花费/ROI，或要开推广、暂停/恢复、改预算/ROI、删除推广。Negative：不自动写、不静默截断 ROI、不开启全店优选起量、不代登录。
 ---
 
-# pdd-ads — 拼多多推广投放（只读）
+# pdd-ads — 拼多多推广投放（操作版）
 
 ## 前置
 
@@ -21,7 +21,8 @@ description: 拼多多多店铺「推广投放」只读版。打开 yingxiao.pin
 - `plan-pause` / `plan-resume`：暂停/恢复，按商品 ID 搜索定位，需 confirmWrite
 - `plan-budget`：改日预算
 - `plan-roi`：改净目标投产比
-- `plan-delete`：删除推广，confirmDelete:true 才执行 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI
+- `plan-create`：新建推广。默认 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI。
+- `plan-delete`：删除推广，默认只打开删除确认框；`confirmDelete:true` 才真删，删除后重新搜索回读。
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
 
 ## 批量删除
@@ -38,7 +39,21 @@ node run-batch-delete.mjs batch.json
 node run-concurrent.mjs config.json
 ```
 
-按 `concurrency` 并发跑多个店铺，每店独立 space/结果。
+并发模型：
+
+```text
+profile = 店铺登录身份
+space   = 并发单位，一个 job 一个 space
+page    = space 内的操作页；同一 space 的标签页不并发
+```
+
+- 同一个 profile 可以并发，但每个 job 必须独立 `space`。
+- 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
+- 不同 profile 天然独立 space，也可以并发。
+- 同一个 `goodsId` 必须加商品锁，不能两个 job 同时改同一条计划。
+- `run-concurrent.mjs` 为每个 job 生成独立 `spaceName`，任务结束 `cleanupSpace:true` 关闭临时 space。
+- 同 profile 的 space/page 创建阶段按 profile 文件锁串行，创建完成后再并发执行；避免多个进程抢同一个 space。
+- 输出按 job 独立 `runId`/report 路径，batchId 含 PID，避免并发覆盖。
 
 ## 批量创建
 
@@ -74,8 +89,11 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 
 ## 安全边界
 
-- 只读，不点击提交/保存/暂停/改价。
-- 页面登录失效返回 `failed`，让用户登录后重跑。
+- 默认只读/预览；创建、暂停、恢复、改预算、改 ROI、删除都必须显式确认。
+- 写前读当前值，写后回读验证；回读不到返回 `unknown`，不当作成功。
+- ROI 超出平台范围不静默截断，返回 `needs_user_decision` 让用户选择。
+- 创建推广只点「仅开启推广」，不开启「全店优选起量」。
+- 页面登录失效返回 `failed` / `login_required`，让用户登录后重跑。
 
 ## 多店铺约定
 

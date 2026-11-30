@@ -9,12 +9,13 @@ const CFG=JSON.parse(await fs.readFile(CFG_PATH,"utf8"));
 const SELF=path.dirname(fileURLToPath(import.meta.url));
 const RUN=path.join(SELF,"run.mjs");
 const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
+const batchKey=stamp+"-"+process.pid;
 const ROOT=String(CFG.root||process.env.PDD_ADS_ROOT||path.join(process.cwd(),"ads-output"));
 const ids=(CFG.goodsIds||[]).map(String);
 if(!ids.length){console.error("goodsIds_missing");process.exit(3);}
-const batchDir=path.join(ROOT,"_runs","batch-"+stamp); await fs.mkdir(batchDir,{recursive:true});
+const batchDir=path.join(ROOT,"_runs","batch-"+batchKey); await fs.mkdir(batchDir,{recursive:true});
 async function runOne(id,confirmCreate,phase,idx){
- const runId="ads-batch-"+stamp+"-"+phase+"-"+idx;
+ const runId="ads-batch-"+batchKey+"-"+phase+"-"+idx;
  const sub={...CFG,mode:"plan-create",goodsId:id,runId,confirmCreate}; delete sub.goodsIds;
  const cfg=path.join(batchDir,phase+"-"+id+".json"); await fs.writeFile(cfg,JSON.stringify(sub,null,1),"utf8");
  const child=spawn(process.execPath,[RUN,cfg],{stdio:"inherit",windowsHide:true});
@@ -33,7 +34,7 @@ for(let i=0;i<ids.length;i++){
 }
 if(!preOk){
  const failed=pre[pre.length-1];
- const final={batchId:"batch-"+stamp,requested:ids,writesStarted:false,preflight:{ok:false,results:pre},results:[],succeeded:[],failed:[{...failed,phase:"preflight"}],notRun:ids.filter(x=>x!==failed.goodsId&&!pre.some(p=>p.goodsId===x)),ok:false};
+ const final={batchId:"batch-"+batchKey,requested:ids,writesStarted:false,preflight:{ok:false,results:pre},results:[],succeeded:[],failed:[{...failed,phase:"preflight"}],notRun:ids.filter(x=>x!==failed.goodsId&&!pre.some(p=>p.goodsId===x)),ok:false};
  await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8");
  console.log("BATCH_REPORT="+path.join(batchDir,"batch-report.json"));
  console.log("BATCH_RESULT_JSON="+JSON.stringify(final));
@@ -49,7 +50,7 @@ for(let i=0;i<ids.length;i++){
 }
 const succeeded=results.filter(x=>x.created);
 const failed=results.filter(x=>!x.created);
-const final={batchId:"batch-"+stamp,requested:ids,writesStarted:true,preflight:{ok:true,results:pre},results,succeeded,failed:failed.map(x=>({...x,phase:"create"})),notRun:ids.filter(x=>!results.some(r=>r.goodsId===x)),ok:ok&&succeeded.length===ids.length};
+const final={batchId:"batch-"+batchKey,requested:ids,writesStarted:true,preflight:{ok:true,results:pre},results,succeeded,failed:failed.map(x=>({...x,phase:"create"})),notRun:ids.filter(x=>!results.some(r=>r.goodsId===x)),ok:ok&&succeeded.length===ids.length};
 await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8");
 console.log("BATCH_REPORT="+path.join(batchDir,"batch-report.json"));
 console.log("BATCH_RESULT_JSON="+JSON.stringify(final));

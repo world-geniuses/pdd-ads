@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.22 — 2026-11-30
+
+- 修复同 profile 并发：`run-concurrent` 生成的独立 `spaceName` 现在真正被 `worker-ads.open()` 使用，不再抢同一个 `pdd-ads-main` space。
+- 新增按 profile 的 space/page 创建锁：创建阶段串行，page 就绪后释放锁，任务执行仍并发。
+- 修正并发模型：一个 job 一个 space + 一个 page；同一 space 内标签页不并发。
+- 修复极速起量状态误判：优先读 `aria-checked`，避免 `unchecked` 被 `includes("checked")` 当成开启。
+- 修复创建弹窗/商品选择/预算编辑器/ROI 弹层在并发下的时序：全部改为轮询确认。
+- 创建后回读增加按商品 ID 搜索兜底，避免列表未加载完误报 `unknown`。
+- 同一 `goodsId` 的并发 job 加文件锁串行执行，避免两个 space 同时改同一条计划。
+- `run-concurrent` 的 job 不再强制要求 `goodsId`，只读 account-overview 也能并发。
+- 实测 4 条并发创建全部 `done`：店铺A 3 条 + 店铺B 1 条，预算 100/500、ROI 4/4.2、onlyPromo=true；全局优选起量未开启。
+- 四条测试计划已全部删除并回读：店铺A 12 条、店铺B 12 条，目标均不存在。
+- 实测双店 account-overview 并发：店铺B/店铺A均 done，各 8.7s。
+
 ## 0.4.21 — 2026-11-28
 
 - 新增 run-batch-delete：先逐条删除预览，再逐条真删，失败即停，输出 succeeded/failed/notRun。

@@ -1,22 +1,58 @@
 const fs=await import("node:fs/promises");
+const os=await import("node:os");
+const path=await import("node:path");
 const JOB=globalThis.__JOB||{};
 const { recordResult } = await import(new URL("./product-ledger.mjs", import.meta.url).href);
 async function logLedger(action,targetId,before,after,result,goodsName){if(!JOB.ledgerRoot||!JOB.goodsId)return null;try{return await recordResult({root:JOB.ledgerRoot,skill:"pdd-ads",shop:JOB.shop,goodsId:JOB.goodsId,goodsName:goodsName||"",action,targetId,target:"推广计划",before,after,result,runId:JOB.runId,evidence:JOB.resultPath});}catch(e){return {error:String(e&&e.message||e)};}}
 const t0=Date.now();
 async function write(obj){const out={...obj,shop:JOB.shop,mode:JOB.mode,elapsedSec:Number(((Date.now()-t0)/1000).toFixed(1))};await fs.writeFile(JOB.resultPath,JSON.stringify(out,null,1),"utf8");return out;}
 let task=null,page=null;
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 function spaceKey(s){let h=0;for(const c of String(s||""))h=(h*31+c.codePointAt(0))>>>0;return h.toString(36);}
+async function withProfileLock(fn){
+ const dir=path.join(os.tmpdir(),"pdd-ads-space-lock-"+spaceKey(JOB.profile));
+ const deadline=Date.now()+90000;
+ for(;;){
+  try{await fs.mkdir(dir);break;}catch(e){
+   if(e.code!=="EEXIST")throw e;
+   let st=null;try{st=await fs.stat(dir);}catch{}
+   if(st&&Date.now()-st.mtimeMs>120000){await fs.rm(dir,{recursive:true,force:true});continue;}
+   if(Date.now()>deadline)throw new Error("space_create_lock_timeout:"+JOB.profile);
+   await sleep(400);
+  }
+ }
+ try{return await fn();}finally{await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});}
+}
+async function ensurePage(){
+ page=(await task.pages())[0]||null;
+ if(!page)page=await task.newPage();
+ if(!page)throw new Error("space_page_create_failed");
+ await page.goto("about:blank",{timeout:15000});
+ return page;
+}
 async function open(){
  const ps=await profiles();
  const prof=ps.find(x=>String(x.name||"")===String(JOB.profile||""));
  if(!prof)throw new Error("shop_not_logged_in:"+(JOB.profile||""));
+ if(JOB.spaceName){
+  const spaces=await listTaskSpaces();
+  const hit=spaces.find(x=>String(x.name||"")===String(JOB.spaceName)&&String(x.profileName||"")===String(JOB.profile||"")&&String(x.ownership)==="agent");
+  if(hit){task=await taskSpace(hit.id);await ensurePage();return;}
+  await withProfileLock(async()=>{
+   const again=await listTaskSpaces();
+   const row=again.find(x=>String(x.name||"")===String(JOB.spaceName)&&String(x.profileName||"")===String(JOB.profile||"")&&String(x.ownership)==="agent");
+   task=row?await taskSpace(row.id):await taskSpace(JOB.spaceName,{profileId:prof.id});
+   await ensurePage();
+  });
+  return;
+ }
  const spaces=await listTaskSpaces();
  const entry=spaces.find(x=>String(x.name||"").startsWith("pdd-ads-main")&&String(x.profileName||"")===String(JOB.profile||"")&&String(x.ownership)==="agent");
  if(entry)task=await taskSpace(entry.id);
  else task=await taskSpace("pdd-ads-main-"+Date.now(),{profileId:prof.id});
  page=(await task.pages())[0]||await task.newPage();
 }
-async function closeTask(){if(!task)return;if(JOB.keepOpen==="user")await task.handOff();else if(JOB.keepOpen===false)await task.finish({keep:[]});}
+async function closeTask(){if(!task)return;if(JOB.cleanupSpace===true){await task.finish({keep:[]});return;}if(JOB.keepOpen==="user")await task.handOff();else if(JOB.keepOpen===false)await task.finish({keep:[]});}
 function today(){return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);}
 function weekAgo(){return new Date(Date.now()+8*3600*1000-6*86400000).toISOString().slice(0,10);}
 function urlFor(mode){
@@ -27,40 +63,64 @@ function urlFor(mode){
 
 async function createOpen(pg){
  await pg.goto("https://yingxiao.pinduoduo.com/goods/promotion/list",{timeout:60000}); await pg.waitForTimeout(6000);
- await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&t(e)==="添加推广商品").pop();if(b)b.click();});
- await pg.waitForTimeout(4000);
- await checkLogin(pg);
+ for(let attempt=0;attempt<5;attempt++){
+  const ready=await pg.evaluate(()=>!![...document.querySelectorAll("input")].find(e=>e.offsetParent&&(e.placeholder||"").includes("商品名/ID")));
+  if(ready)return;
+  await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&t(e)==="添加推广商品").pop();if(b)b.click();});
+  await pg.waitForTimeout(4000);
+  await checkLogin(pg);
+ }
+ throw new Error("create_dialog_not_found");
 }
 async function createSelect(pg,id){
- await pg.evaluate((id)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&(e.placeholder||"").includes("商品名/ID"));if(!i)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,id);i.dispatchEvent(new Event("input",{bubbles:true}));const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&String(e.innerText||e.textContent||"").trim()==="查询").pop();if(b)b.click();},id);
- await pg.waitForTimeout(5000);
- await pg.evaluate((id)=>{const t=e=>String(e.innerText||e.textContent||"").trim();const row=[...document.querySelectorAll("div,li,tr")].filter(e=>e.offsetParent&&t(e).includes(id)).sort((a,b)=>t(a).length-t(b).length)[0];let n=row;for(let i=0;i<8&&n;i++){const cb=n.querySelector("input[type=checkbox]");if(cb){cb.click();return;}n=n.parentElement;}},id);
- await pg.waitForTimeout(2000);
+ for(let attempt=0;attempt<5;attempt++){
+  const filled=await pg.evaluate((id)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&(e.placeholder||"").includes("商品名/ID"));if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,id);i.dispatchEvent(new Event("input",{bubbles:true}));const b=[...document.querySelectorAll("button,span,div,a")].filter(e=>e.offsetParent&&String(e.innerText||e.textContent||"").trim()==="查询").pop();if(b)b.click();return true;},id);
+  if(!filled){await pg.waitForTimeout(1500);continue;}
+  await pg.waitForTimeout(5000);
+  const picked=await pg.evaluate((id)=>{const t=e=>String(e.innerText||e.textContent||"").trim();const row=[...document.querySelectorAll("div,li,tr")].filter(e=>e.offsetParent&&t(e).includes(id)).sort((a,b)=>t(a).length-t(b).length)[0];if(!row)return false;let n=row;for(let i=0;i<8&&n;i++){const cb=n.querySelector("input[type=checkbox]");if(cb){if(!cb.checked)cb.click();return true;}n=n.parentElement;}return false;},id);
+  if(picked){await pg.waitForTimeout(2500);return true;}
+  await pg.waitForTimeout(1500);
+ }
+ return false;
 }
 async function readCreateProduct(pg,id){
  return await pg.evaluate((id)=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const row=[...document.querySelectorAll("div,li,tr")].filter(e=>e.offsetParent&&t(e).includes(id)&&t(e).includes("净目标投产比")).sort((a,b)=>t(a).length-t(b).length)[0];return row?{text:t(row)}:null;},id);
 }
 async function setCreateBudget(pg,gid,budget){
- const opened=await pg.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="create_goods_max_cost_edit_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},gid);
- if(!opened)return false;
- await pg.waitForTimeout(1500);
- const res=await pg.evaluate((v)=>{
-  const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};
-  const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();
-  const box=[...document.querySelectorAll("div")].filter(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];
-  if(!box)return {ok:false,error:"budget_popover_not_found"};
-  if(String(v)==="不限"){const el=[...box.querySelectorAll("span,[class*=noLimit]")].filter(x=>vis(x)&&t(x)==="不限").pop();if(el)el.click();}
-  else{const i=[...box.querySelectorAll("input")].find(x=>vis(x)&&x.type==="text");if(!i)return {ok:false,error:"budget_input_not_found"};const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));}
-  return {ok:true};
- },budget);
- if(!res.ok)return false;
- await pg.waitForTimeout(500);
- const clicked=await pg.evaluate(()=>{const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();const box=[...document.querySelectorAll("div")].filter(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];const b=box?[...box.querySelectorAll("button,span,div")].filter(x=>vis(x)&&t(x)==="确定").pop():null;if(b){b.click();return true;}return false;});
- await pg.waitForTimeout(1500);
- return clicked;
+ for(let attempt=0;attempt<5;attempt++){
+  const hasPopover=await pg.evaluate(()=>{const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();return [...document.querySelectorAll("div")].some(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定"));});
+  if(!hasPopover){
+   const opened=await pg.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="create_goods_max_cost_edit_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},gid);
+   if(!opened){await pg.waitForTimeout(1200);continue;}
+   await pg.waitForTimeout(1500);
+  }
+  const res=await pg.evaluate((v)=>{
+   const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};
+   const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();
+   const box=[...document.querySelectorAll("div")].filter(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];
+   if(!box)return {ok:false,error:"budget_popover_not_found"};
+   if(String(v)==="不限"){const el=[...box.querySelectorAll("span,[class*=noLimit]")].filter(x=>vis(x)&&t(x)==="不限").pop();if(el)el.click();}
+   else{const i=[...box.querySelectorAll("input")].find(x=>vis(x)&&x.type==="text");if(!i)return {ok:false,error:"budget_input_not_found"};const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));}
+   return {ok:true};
+  },budget);
+  if(!res.ok){await pg.waitForTimeout(1000);continue;}
+  await pg.waitForTimeout(500);
+  const clicked=await pg.evaluate(()=>{const vis=x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0};const t=x=>String(x.innerText||x.textContent||"").replace(/\s+/g," ").trim();const box=[...document.querySelectorAll("div")].filter(x=>vis(x)&&t(x).includes("预算日限额")&&t(x).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];const b=box?[...box.querySelectorAll("button,span,div")].filter(x=>vis(x)&&t(x)==="确定").pop():null;if(b){b.click();return true;}return false;});
+  await pg.waitForTimeout(1500);
+  if(clicked)return true;
+  await pg.waitForTimeout(800);
+ }
+ return false;
 }
 async function openRoi(pg,id){
- return await pg.evaluate((id)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(e=>e.offsetParent&&String(e.getAttribute("data-testid")||"").includes(id)).pop();if(el){el.click();return true;}return false;},id);
+ for(let i=0;i<3;i++){
+  const has=await pg.evaluate(()=>!![...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="请输入"&&x.value));
+  if(has)return true;
+  const clicked=await pg.evaluate((id)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(e=>e.offsetParent&&String(e.getAttribute("data-testid")||"").includes(id)).pop();if(el){el.click();return true;}return false;},id);
+  if(!clicked){await pg.waitForTimeout(1200);continue;}
+  await pg.waitForTimeout(1800);
+ }
+ return await pg.evaluate(()=>!![...document.querySelectorAll("input")].find(x=>x.offsetParent&&x.placeholder==="请输入"&&x.value));
 }
 async function readRoi(pg,original){
  const setVal=async(v)=>pg.evaluate((v)=>{const i=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);if(!i)return null;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;set.call(i,String(v));i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));i.dispatchEvent(new Event("blur",{bubbles:true}));return i.value;},v);
@@ -84,13 +144,23 @@ async function readRoi(pg,original){
  return {title:"净目标投产比",helpIcon:meta.raw.includes("净目标投产比"),error,errorMoreLink:(meta.moreLink||(error&&error.includes("降低至")))?"了解更多":null,currentValue:meta.inputValue,validRange:{min:low?Number(low):null,max:high?Number(high):null},errors,suggestions:suggestions.map(x=>({...x,selected:false})),fastStart:{enabled:meta.switchChecked==="true",switchText:meta.raw.includes("切换")?"切换":null,description:desc},note,buttons:{confirm:meta.confirm,confirmAtInvalid:invalidConfirm,cancel:meta.cancel},rawText:meta.raw};
 }
 
-async function setFastStart(pg,desired){
- const clicked=await pg.evaluate(()=>{const els=[...document.querySelectorAll("[role=switch],button[aria-checked],.ant-switch,[class*=switch]")].filter(x=>x.offsetParent);const el=els[els.length-1];if(el){el.click();return true;}return false;});
- if(!clicked)return false;
- await pg.waitForTimeout(1500);
- await pg.evaluate((desired)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const label=desired?"确定开启":"确定关闭";const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&(t(x)===label||(!desired&&t(x)==="确定关闭"))).pop();if(b)b.click();},desired);
- await pg.waitForTimeout(2500);
- return true;
+async function setFastStart(pg,gid,desired){
+ const sel='[data-testid="bidPop-'+gid+'-assist-switch"]';
+ const state=()=>pg.evaluate((sel)=>{const el=document.querySelector(sel);if(!el)return null;const aria=el.getAttribute("aria-checked");if(aria==="true")return true;if(aria==="false")return false;const cls=String(el.className||"");return /(^|\s)(checked|anq-switch-checked)(\s|$)/.test(cls)&&!/unchecked/.test(cls);},sel);
+ for(let attempt=0;attempt<4;attempt++){
+  const before=await state();
+  if(before===null){await openRoi(pg,gid);await pg.waitForTimeout(1500);continue;}
+  if(before===desired)return true;
+  const clicked=await pg.evaluate((sel)=>{const el=document.querySelector(sel);if(el){el.click();return true;}return false;},sel);
+  if(!clicked){await openRoi(pg,gid);await pg.waitForTimeout(1000);continue;}
+  await pg.waitForTimeout(1500);
+  await pg.evaluate((desired)=>{const t=x=>String(x.innerText||x.textContent||"").trim();const label=desired?"确定开启":"确定关闭";const b=[...document.querySelectorAll("button,span,div")].filter(x=>x.offsetParent&&t(x)===label).pop();if(b)b.click();},desired);
+  await pg.waitForTimeout(2000);
+  if((await state())===desired)return true;
+  await openRoi(pg,gid);
+  await pg.waitForTimeout(1000);
+ }
+ return false;
 }
 async function checkLogin(pg){
  const x=await pg.evaluate(()=>({url:location.href,title:document.title,body:(document.body.innerText||"").slice(0,4000)}));
@@ -318,7 +388,9 @@ try{
  }
  else if(JOB.mode==="plan-create"){
   if(!JOB.goodsId)throw new Error("goodsId_required");
-  await createOpen(page); await createSelect(page,JOB.goodsId);
+  await createOpen(page);
+  const selected=await createSelect(page,JOB.goodsId);
+  if(!selected)throw new Error("product_select_failed");
   const prod=await readCreateProduct(page,JOB.goodsId);
   const existing=prod?(prod.text.match(/(推广中|手动暂停|审核中|推广受限|审核驳回)/)||[])[1]:null;
   if(existing){
@@ -326,7 +398,9 @@ try{
    await closeTask();process.exit(0);
   }
   if(JOB.budget!==undefined){const okB=await setCreateBudget(page,JOB.goodsId,JOB.budget);if(!okB)throw new Error("budget_editor_not_found");}
+  await page.waitForTimeout(2000);
   const opened=await openRoi(page,JOB.goodsId); await page.waitForTimeout(2000);
+  if(!opened){await write({status:"failed",mode:"plan-create",operation:"plan-create",error:"roi_editor_not_found",goodsId:JOB.goodsId,willCreate:false});await closeTask();process.exit(5);}
   let roiEditor=opened?await readRoi(page,"2.51"):null;
   await page.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").trim();const b=[...document.querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)==="取消").pop();if(b)b.click();});
   if(JOB.fastStart!==true&&JOB.fastStart!==false){
@@ -339,7 +413,7 @@ try{
    await page.waitForTimeout(1000);
    await openRoi(page,JOB.goodsId);
    await page.waitForTimeout(1500);
-   const ok=await setFastStart(page,JOB.fastStart);
+   const ok=await setFastStart(page,JOB.goodsId,JOB.fastStart);
    if(!ok)throw new Error("fast_start_switch_failed");
    const hasInput=await page.evaluate(()=>!![...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value));
    if(!hasInput)await openRoi(page,JOB.goodsId);
@@ -371,8 +445,14 @@ try{
    await page.waitForTimeout(8000);
    await page.goto(urlFor("plan-list"),{timeout:60000}).catch(()=>{});
    await page.waitForTimeout(6000);
-   const rows=await collectPlanRows(page); const plans=parsePlans(rows);
-   const hit=plans.find(x=>x.goodsId===String(JOB.goodsId))||null;
+   let rows=await collectPlanRows(page); let plans=parsePlans(rows);
+   let hit=plans.find(x=>x.goodsId===String(JOB.goodsId))||null;
+   if(!hit){
+    await searchPlan(page,JOB.goodsId);
+    await page.waitForTimeout(5000);
+    rows=await collectPlanRows(page); plans=parsePlans(rows);
+    hit=plans.find(x=>x.goodsId===String(JOB.goodsId))||null;
+   }
    await write({status:hit?"done":"unknown",mode:"plan-create",operation:"plan-create",created:!!hit,clicked,onlyPromo,before,after:hit,requested:{roi:requested,fastStart:JOB.fastStart},planCount:plans.length,message:hit?`已创建并回读：${JOB.goodsId} ${hit.status}`:`点击开启后未在列表回读到 ${JOB.goodsId}，请人工核实`});
    await logLedger("ads-create",hit?.adId||JOB.adId||null,before,hit?{status:hit.status,budget:hit.budget,roi:hit.roi,fastStart:JOB.fastStart}:null,hit?"success":"unknown",hit?.title||null);
   } else {
