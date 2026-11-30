@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.27 — 2026-11-30
+
+- 新增 `space.mjs`：list / clean / sweep；补 `references/concurrency-recovery.md`。
+
 ## 0.4.26 — 2026-11-30
 
 - run-concurrent 商品锁写入 pid/host；强杀后下一次同商品任务立即回收，不再等 180 秒。watchdog 首次清理成功即退出；无 owner 的旧锁 60 秒视为残留。实测强杀后重跑 48.7 秒完成、watchdog attempts=1。
