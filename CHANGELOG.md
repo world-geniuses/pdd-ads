@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.39 — 2026-11-30
+
+- 并发文档口径改为“写操作避免同 profile 高并发；遇到 rate_limited 不自动重试”，去掉固定 1~2 条建议值。
+
 ## 0.4.38 — 2026-11-30
 
 - 新增 `discover-goods.mjs`：只读跑 plan-list，按 goodsId 反查店铺/标题/adId/ROI；未找到 exit 3，不猜店。

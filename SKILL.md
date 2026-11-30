@@ -53,7 +53,7 @@ space   = 并发单位，一个 job 一个 space
 page    = space 内的操作页；同一 space 的标签页不并发
 ```
 
-- 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作建议同 profile 同时只跑 1~2 条；遇到 `rate_limited` 不自动重试。
+- 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作避免同 profile 高并发；遇到 `rate_limited` 不自动重试。
 - 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
 - 不同 profile 天然独立 space，也可以并发。
 - 同一个 `goodsId` 必须加商品锁，不能两个 job 同时改同一条计划。
