@@ -12,7 +12,7 @@ if(!CFG_PATH){console.error("用法: node run.mjs <config.json>");process.exit(2
 async function readConfig(file) {
   let text;
   try { text = await fs.readFile(file, "utf8"); }
-  catch { console.error("配置文件不存在: " + file); process.exit(2); }
+  catch (e) { console.error((e && e.code === "ENOENT" ? "配置文件不存在: " : "配置读取失败: ") + file + (e && e.code !== "ENOENT" ? " | " + e.message : "")); process.exit(2); }
   text = text.replace(/^﻿/, "");
   try { return JSON.parse(text); }
   catch (e) { console.error("配置 JSON 解析失败: " + file + " | " + e.message); process.exit(2); }

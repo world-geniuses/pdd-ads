@@ -5,7 +5,15 @@ import path from "node:path";
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 const CFG_PATH=process.argv[2];
 if(!CFG_PATH){console.error("用法: node run-batch-delete.mjs <config.json>");process.exit(2);}
-const CFG=JSON.parse(await fs.readFile(CFG_PATH,"utf8"));
+async function readConfig(file) {
+ let text;
+ try { text = await fs.readFile(file, "utf8"); }
+ catch (e) { console.error((e && e.code === "ENOENT" ? "配置文件不存在: " : "配置读取失败: ") + file + (e && e.code !== "ENOENT" ? " | " + e.message : "")); process.exit(2); }
+ text = text.replace(/^﻿/, "");
+ try { return JSON.parse(text); }
+ catch (e) { console.error("配置 JSON 解析失败: " + file + " | " + e.message); process.exit(2); }
+}
+const CFG = await readConfig(CFG_PATH);
 const SELF=path.dirname(fileURLToPath(import.meta.url));
 const RUN=path.join(SELF,"run.mjs");
 const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);

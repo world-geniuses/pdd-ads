@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.32 — 2026-11-30
+
+- `run-batch.mjs` / `run-batch-delete.mjs` 配置读取去 BOM，缺文件/坏 JSON 单行提示 exit 2。主示例补 `ledgerRoot`。实测 BOM 批量配置进入 preflight。
+
 ## 0.4.31 — 2026-11-30
 
 - 修复写操作无确认门：`plan-pause` / `plan-resume` / `plan-budget` / `plan-roi` 需 `confirmWrite:true`，否则只预览；批量脚本需 `confirmBatch:true`。`blocked` 映射 4，`unknown` / `rate_limited` 映射 5。配置读取去 BOM；README/SKILL 同步。
