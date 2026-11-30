@@ -17,10 +17,9 @@ description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pin
 - `plan-list`：逐计划结构化，返回 `plans[]`（商品ID/标题/状态/预算/ROI + 33 个指标）和 `countMatch`
 - `report`：商品推广报表，返回 `reportProducts[]` 逐商品行，需 `from`/`to`
 - `plan-detail`：逐计划详情，返回 `details[]`（基本信息 + 创意/推广诊断/操作记录）
-- `plan-create`：新建推广
-- `plan-pause` / `plan-resume`：暂停/恢复，按商品 ID 搜索定位，需 confirmWrite
-- `plan-budget`：改日预算
-- `plan-roi`：改净目标投产比
+- `plan-pause` / `plan-resume`：暂停/恢复，按商品 ID 搜索定位；`confirmWrite:true` 才执行，否则只预览当前状态
+- `plan-budget`：改日预算；`confirmWrite:true` 才执行，否则只预览当前预算
+- `plan-roi`：改净目标投产比；`confirmWrite:true` 才执行，否则只预览当前 ROI
 - `plan-create`：新建推广。默认 dryRun，返回商品信息 + `roiEditor` 全量快照；超范围返回 `needs_user_decision`（含限制/原文/可选档），真实创建需 `confirmCreate:true`，创建后回读 adId/状态/预算/ROI。
 - `plan-delete`：删除推广，默认只打开删除确认框；`confirmDelete:true` 才真删，删除后重新搜索回读。
 - `diagnose`：概况 + 异常提示（低出价/暂停/预算/余额）
@@ -31,7 +30,7 @@ description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pin
 node run-batch-delete.mjs batch.json
 ```
 
-`items:[{goodsId,adId}]` 先预览再逐条删除，失败即停。
+`items:[{goodsId,adId}]` 先预览再逐条删除，失败即停；写阶段必须 `confirmBatch:true`，否则只输出预览并 exit 3。
 
 ## 并发
 
@@ -59,6 +58,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 - 管理命令：`node space.mjs list|clean|sweep`；自测：`node cleanup-self-test.mjs [profile]`。
 - watchdog 自测：`node watchdog-self-test.mjs`；验证父进程强杀后清理请求正确，以及 `run.done` 时不误清理。
 - 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。
+- 恢复细节见 [references/concurrency-recovery.md](references/concurrency-recovery.md)。
 
 ## 批量创建
 
@@ -66,7 +66,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 node run-batch.mjs batch.json
 ```
 
-`goodsIds` 先全量预检，全部通过后逐条创建；预检失败不写，创建失败即停，默认每条间隔 15 秒。
+`goodsIds` 先全量预检，全部通过后逐条创建；预检失败不写，创建失败即停，默认每条间隔 15 秒。写阶段必须 `confirmBatch:true`，否则只输出预检结果并 exit 3。
 
 ## 用法
 
@@ -99,6 +99,17 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 - ROI 超出平台范围不静默截断，返回 `needs_user_decision` 让用户选择。
 - 创建推广只点「仅开启推广」，不开启「全店优选起量」。
 - 页面登录失效返回 `failed` / `login_required`，让用户登录后重跑。
+## 退出码
+
+| 码 | 含义 |
+|---|---|
+| 0 | 完成/预览 |
+| 2 | 配置或用法错误 |
+| 3 | 预检未通过、缺确认门、ledgerRoot 缺失 |
+| 4 | needs / blocked / 需要用户决定 |
+| 5 | failed / unknown / rate_limited |
+
+`blocked` 不再当成功；`unknown` / `rate_limited` 按失败处理。
 
 ## 多店铺约定
 

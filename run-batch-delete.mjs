@@ -30,6 +30,13 @@ for(let i=0;i<items.length;i++){
  if(!(r.status==="done")){const final={batchId:"batch-delete-"+batchKey,requested:items,writesStarted:false,preflight:{ok:false,results:pre},results:[],succeeded:[],failed:[{...r,phase:"preflight"}],notRun:items.slice(i+1).map(x=>x.goodsId),ok:false}; await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8"); console.log("BATCH_RESULT_JSON="+JSON.stringify(final)); process.exit(r.status==="blocked"?4:5);}
  if(i<items.length-1)await sleep(Number(CFG.preflightDelaySec||2)*1000);
 }
+if(CFG.confirmBatch!==true){
+ const final={batchId:"batch-delete-"+batchKey,requested:items,writesStarted:false,requiresConfirm:"confirmBatch",preflight:{ok:true,results:pre},results:[],succeeded:[],failed:[],notRun:items.map(x=>x.goodsId),ok:false};
+ await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8");
+ console.log("BATCH_CONFIRM_REQUIRED=confirmBatch");
+ console.log("BATCH_RESULT_JSON="+JSON.stringify(final));
+ process.exit(3);
+}
 const results=[];
 for(let i=0;i<items.length;i++){
  const r=await runOne(items[i],true,"delete",i); results.push(r); console.log("BATCH_ITEM="+JSON.stringify(r));

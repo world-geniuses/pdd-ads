@@ -1,6 +1,11 @@
 {
   "mode": "account-overview",
   "root": "D:/ads-output",
+  "ledgerRoot": "<店铺运营日志>",
+  "confirmWrite": false,
+  "confirmCreate": false,
+  "confirmDelete": false,
+  "confirmBatch": false,
   "shops": [
     { "shop": "<店铺>", "profile": "<profile>" }
   ]

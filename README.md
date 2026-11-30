@@ -1,6 +1,6 @@
 # pdd-ads
 
-拼多多推广投放只读 skill：账户概况、逐计划列表（状态/预算/ROI/33 指标）、计划详情三页签、新建推广 dryRun、报表逐商品行、异常诊断。
+拼多多推广投放 skill：默认只读/预览；支持账户概况、逐计划列表、计划详情、报表、诊断，以及显式确认后的新建/暂停/恢复/改预算/改 ROI/删除。
 
 ## 安装
 
@@ -14,4 +14,4 @@ git clone https://github.com/world-geniuses/pdd-ads.git ~/.agents/skills/pdd-ads
 
 ## 边界
 
-当前只读；改预算、改出价、暂停/恢复、新建计划后续版本再做，且必须显式确认。
+默认只读/预览。写操作必须显式确认：`confirmCreate`（新建）、`confirmWrite`（暂停/恢复/改预算/改 ROI）、`confirmDelete`（删除）、`confirmBatch`（批量写阶段）。不传确认时只输出当前值/计划，不写。

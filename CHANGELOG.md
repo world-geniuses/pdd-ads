@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.31 — 2026-11-30
+
+- 修复写操作无确认门：`plan-pause` / `plan-resume` / `plan-budget` / `plan-roi` 需 `confirmWrite:true`，否则只预览；批量脚本需 `confirmBatch:true`。`blocked` 映射 4，`unknown` / `rate_limited` 映射 5。配置读取去 BOM；README/SKILL 同步。
+
 ## 0.4.30 — 2026-11-30
 
 - 新增 `watchdog-self-test.mjs`：fake 父进程强杀和 `run.done` 两种场景，验证登记表读取、清理请求、`attempts=1`。实测 `ok:true`。

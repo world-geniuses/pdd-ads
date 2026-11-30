@@ -9,7 +9,15 @@ const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
 const CFG_PATH=process.argv[2];
 if(!CFG_PATH){console.error("用法: node run.mjs <config.json>");process.exit(2);}
-const CFG=JSON.parse(await fs.readFile(CFG_PATH,"utf8"));
+async function readConfig(file) {
+  let text;
+  try { text = await fs.readFile(file, "utf8"); }
+  catch { console.error("配置文件不存在: " + file); process.exit(2); }
+  text = text.replace(/^﻿/, "");
+  try { return JSON.parse(text); }
+  catch (e) { console.error("配置 JSON 解析失败: " + file + " | " + e.message); process.exit(2); }
+}
+const CFG = await readConfig(CFG_PATH);
 const HOME=os.homedir(), SELF_DIR=path.dirname(fileURLToPath(import.meta.url));
 const WORKER=path.join(SELF_DIR,"worker-ads.mjs").replaceAll("\\","/");
 function findEgo(){for(const c of [path.join(HOME,".local","share","ego","active_version_dir","ego-browser.exe"),path.join(HOME,".local","bin","ego-browser.exe")])if(existsSync(c))return c;return "ego-browser";}
@@ -27,7 +35,7 @@ await fs.mkdir(RUN_DIR,{recursive:true});
 const done=[];
 for(let i=0;i<shops.length;i++){
  const s=shops[i], resultPath=RUN_DIR+"/"+s.shop+".json";
- const job={shop:s.shop,profile:s.profile||"",mode:MODE,ledgerRoot:LEDGER_ROOT,runId:RUN_ID,from:CFG.from||"",to:CFG.to||"",goodsIds:CFG.goodsIds||[],goodsId:CFG.goodsId||"",adId:CFG.adId||"",budget:CFG.budget,roi:CFG.roi,fastStart:CFG.fastStart,spaceId:CFG.spaceId,spaceName:CFG.spaceName,cleanupSpace:CFG.cleanupSpace===true,confirmCreate:CFG.confirmCreate===true,confirmDelete:CFG.confirmDelete===true,resultPath,keepOpen:CFG.keepOpen};
+ const job={shop:s.shop,profile:s.profile||"",mode:MODE,ledgerRoot:LEDGER_ROOT,runId:RUN_ID,from:CFG.from||"",to:CFG.to||"",goodsIds:CFG.goodsIds||[],goodsId:CFG.goodsId||"",adId:CFG.adId||"",budget:CFG.budget,roi:CFG.roi,fastStart:CFG.fastStart,spaceId:CFG.spaceId,spaceName:CFG.spaceName,cleanupSpace:CFG.cleanupSpace===true,confirmCreate:CFG.confirmCreate===true,confirmDelete:CFG.confirmDelete===true,confirmWrite:CFG.confirmWrite===true,resultPath,keepOpen:CFG.keepOpen};
  const wrapper=RUN_DIR+"/job-"+i+".mjs";
  await fs.writeFile(wrapper,"globalThis.__JOB = "+JSON.stringify(job)+";\nawait import('file:///"+WORKER+"');","utf8");
  const t0=Date.now();
@@ -46,3 +54,5 @@ await fs.writeFile(RUN_DIR+"/report.json",JSON.stringify(report,null,1),"utf8");
 console.log("REPORT="+RUN_DIR+"/report.json");
 if(done.some(s=>["needs","needs_user_input","needs_user_action","needs_user_decision"].includes(s.status)))process.exit(4);
 if(done.some(s=>s.status==="failed"))process.exit(5);
+if(done.some(s=>s.status==="unknown"||s.status==="rate_limited"))process.exit(5);
+if(done.some(s=>s.status==="blocked"))process.exit(4);

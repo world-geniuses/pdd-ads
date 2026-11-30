@@ -40,6 +40,13 @@ if(!preOk){
  console.log("BATCH_RESULT_JSON="+JSON.stringify(final));
  process.exit(failed.status==="blocked"||failed.status==="needs_user_decision"?4:5);
 }
+if(CFG.confirmBatch!==true){
+ const final={batchId:"batch-"+batchKey,requested:ids,writesStarted:false,requiresConfirm:"confirmBatch",preflight:{ok:true,results:pre},results:[],succeeded:[],failed:[],notRun:ids,ok:false};
+ await fs.writeFile(path.join(batchDir,"batch-report.json"),JSON.stringify(final,null,1),"utf8");
+ console.log("BATCH_CONFIRM_REQUIRED=confirmBatch");
+ console.log("BATCH_RESULT_JSON="+JSON.stringify(final));
+ process.exit(3);
+}
 const results=[];
 let ok=true;
 for(let i=0;i<ids.length;i++){
