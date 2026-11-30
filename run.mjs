@@ -69,7 +69,7 @@ for(let i=0;i<shops.length;i++){
  console.log("DONE "+s.shop+" status="+(result.status||"?")+" wall="+wallSec+"s"+(result.error?" err="+result.error:""));
  if(BRIEF){
   if((Array.isArray(result.plans)&&result.plans.length)||MODE==="plan-list"){
-   console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,planCount:result.planCount,plans:(result.plans||[]).map(p=>({goodsId:p.goodsId,title:p.title,status:p.status,budget:p.budget,roi:p.roi,adId:p.adId}))}));
+   console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,planCount:result.planCount,plans:(result.plans||[]).map(p=>({goodsId:p.goodsId,title:p.title,status:p.status,budget:p.budget,roi:p.roi,adId:p.adId,adIdUnavailable:!!p.adIdUnavailable}))}));
   } else if(MODE==="report"){
    console.log("RESULT_BRIEF="+JSON.stringify({shop:s.shop,status:result.status,products:result.reportProducts||[]}));
   } else {

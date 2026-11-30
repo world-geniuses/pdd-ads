@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.41 — 2026-11-30
+
+- D1 建议档 ROI 取第二列（递增档）；D2 resolver 合并到 product-ledger，stores re-export；D3 adId 兜底 data-adid/文本/adIdUnavailable；D4 SKILL 补 degraded/ledger_root_required；D5 BOM 正则改 `﻿`；D6 补 perProfileLimit 轮询说明。
+
 ## 0.4.40 — 2026-11-30
 
 - F01 索引更新加锁；F01b `repair-index.mjs`；F02 run-concurrent BOM；F03 批量 ROI 预览；F04 plan-roi 预览范围；F05 建议档百分比；F06 去重/默认并发/perProfileLimit；F07 discover profile/失败透传；F08 多店冲突告警；F09 check degraded/ledgerRoot 守卫；F10 `--brief` 按模式；F11 adId 兜底。

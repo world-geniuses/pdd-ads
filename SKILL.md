@@ -14,6 +14,7 @@ description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pin
 ## 首次使用（30 秒）
 
 1. 自检：`node run.mjs --check`；也可以 `node run.mjs --check config.json`。
+   自检输出说明：未提供店铺/未找到 stores 映射时输出 `degraded:true` 并给 warning，退出码仍为 0；给了 `goodsIds` 但未配置 `ledgerRoot` 时报 `ledger_root_required`，退出码 3。写操作 `ledgerRoot` 必填，只读可缺省。
 2. 店铺：`shops` 可以只写店名。按 `storesConfig` → `PDD_STORES_CONFIG` → `~/.config/pdd/stores.json` → `<recordRoot|root>/_stores.json` 精确解析 profile；解析不到会列出可用 `shop → profile` 并 exit 3。
 3. 最小只读：复制 `examples/quickstart.json`，填店铺名/目录。
 4. 先只读跑一遍，确认清单后再加 `confirm*` 做写操作。
@@ -54,6 +55,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 ```
 
 - 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作避免同 profile 高并发；`perProfileLimit` 默认 2；遇到 `rate_limited` 不自动重试。
+- `perProfileLimit` 是 200ms 轮询实现，单批建议不超过 20 条 job。
 - 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
 - 不同 profile 天然独立 space，也可以并发。
 - 同一个 `goodsId` 必须加商品锁，不能两个 job 同时改同一条计划。

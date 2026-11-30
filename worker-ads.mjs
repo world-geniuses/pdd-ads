@@ -135,7 +135,7 @@ async function readRoi(pg,original){
  const meta=await pg.evaluate(()=>{const t=e=>String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim();const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};let box=[...document.querySelectorAll("div")].filter(e=>vis(e)&&t(e).includes("预计曝光")&&t(e).includes("确定")).sort((a,b)=>t(a).length-t(b).length)[0];for(let i=0;i<8&&box;i++){if(t(box).includes("净目标投产比"))break;box=box.parentElement;}const input=[...document.querySelectorAll("input")].find(e=>e.offsetParent&&e.placeholder==="请输入"&&e.value);const btn=(label)=>{const b=[...(box||document).querySelectorAll("button,span,div")].filter(e=>e.offsetParent&&t(e)===label).pop();return b?{disabled:!!b.disabled||String(b.className||"").includes("disabled")}:null;};const sw=[...(box||document).querySelectorAll("[role=switch],button[aria-checked],input[type=checkbox]")].filter(e=>e.offsetParent).pop();return {raw:box?t(box):"",inputValue:input?input.value:null,confirm:btn("确定"),cancel:btn("取消"),moreLink:[...document.querySelectorAll("span,a")].some(e=>e.offsetParent&&t(e)==="了解更多"),switchChecked:sw?(sw.getAttribute("aria-checked")||String(sw.checked)):null};});
  const lines=(meta.raw||"").split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
  const suggestions=[]; const re=/([\d.]+)\s+([\d.]+)\s+预计曝光\s*([+\-]?[\d.]+)(%?)\s*~\s*([+\-]?[\d.]+)(%?)/g; let m;
- while((m=re.exec(meta.raw||""))) suggestions.push({roi:Number(m[1]),exposureMin:Number(m[3]),exposureMax:Number(m[5]),exposureUnit:m[4]||m[6]||""});
+ while((m=re.exec(meta.raw||""))) suggestions.push({roi:Number(m[2]),baseRoi:Number(m[1]),exposureMin:Number(m[3]),exposureMax:Number(m[5]),exposureUnit:m[4]||m[6]||""});
  const low=(errors.low.join(" ").match(/需 ≥\s*([\d.]+)/)||[])[1]||null;
  const high=(errors.high.join(" ").match(/降低至\s*([\d.]+)\s*及以下/)||[])[1]||null;
  const note=(meta.raw.match(/\* 预估数据[\s\S]*?绝对值数据/)||[])[0]||null;
@@ -189,7 +189,7 @@ async function collectPlanRows(pg){
   const rows=await pg.evaluate(()=>{
    const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
    const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
-   return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt),switchId:(tr.querySelector("[data-testid^=adStatusSwitch]")||{}).getAttribute?tr.querySelector("[data-testid^=adStatusSwitch]").getAttribute("data-testid"):null})).filter(r=>/商品 ID：\d+/.test(r.text));
+   return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt),switchId:(tr.querySelector("[data-testid^=adStatusSwitch]")||{}).getAttribute?tr.querySelector("[data-testid^=adStatusSwitch]").getAttribute("data-testid"):null,dataAdId:tr.getAttribute("data-adid")||(tr.querySelector("[data-adid]")||{}).getAttribute?.("data-adid")||null})).filter(r=>/商品 ID：\d+/.test(r.text));
   });
   let added=false;
   for(const r of rows){const id=(r.text.match(/商品 ID：(\d+)/)||[])[1];if(id&&!map.has(id)){map.set(id,r);added=true;}}
@@ -212,8 +212,8 @@ function parsePlans(rows){
   const roi=(text.match(/净目标投产比\s*：?\s*([\d.]+)/)||[])[1]||null;
   const metrics={};
   PLAN_METRICS.forEach((name,i)=>{metrics[name]=(r.cells||[])[5+i]||null;});
-  const adId=(r.switchId?String(r.switchId).replace("adStatusSwitch-",""):null)||((text.match(/adId[=:](\d+)/)||[])[1]||null);
-  return {goodsId,adId,title,status,budget,roi,metrics,cells:r.cells||[],text};
+  const adId=(r.dataAdId||null)||(r.switchId?String(r.switchId).replace("adStatusSwitch-",""):null)||((text.match(/adId[=:](\d+)/)||[])[1]||null);
+  return {goodsId,adId,adIdUnavailable:!adId,title,status,budget,roi,metrics,cells:r.cells||[],text};
  }).filter(x=>x.goodsId);
 }
 

@@ -212,3 +212,15 @@ export async function resolveShopByGoodsId(root, goodsId) {
   }
   return { shop: null, source: "none", matches: [] };
 }
+
+export async function groupGoodsIdsByShop(root, goodsIds) {
+  const byShop = new Map();
+  const unknown = [];
+  for (const id of (goodsIds || []).map(String)) {
+    const r = await resolveShopByGoodsId(root, id);
+    if (!r.shop) { unknown.push(id); continue; }
+    if (!byShop.has(r.shop)) byShop.set(r.shop, []);
+    byShop.get(r.shop).push(id);
+  }
+  return { byShop, unknown };
+}
