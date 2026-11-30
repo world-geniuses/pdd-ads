@@ -11,6 +11,13 @@ description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pin
 - 店铺 profile 已登录
 - 配置 `shops`（shop + profile）
 
+## 首次使用（30 秒）
+
+1. 自检：`node run.mjs --check`；也可以 `node run.mjs --check config.json`。
+2. 店铺：`shops` 可以只写店名。按 `storesConfig` → `PDD_STORES_CONFIG` → `~/.config/pdd/stores.json` → `<recordRoot|root>/_stores.json` 精确解析 profile；解析不到会列出可用 `shop → profile` 并 exit 3。
+3. 最小只读：复制 `examples/quickstart.json`，填店铺名/目录。
+4. 先只读跑一遍，确认清单后再加 `confirm*` 做写操作。
+
 ## 模式
 
 - `account-overview`：账户余额、今日花费、推广中/暂停/驳回

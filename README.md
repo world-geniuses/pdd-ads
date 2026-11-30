@@ -1,5 +1,7 @@
 # pdd-ads
 
+> 首次使用：先看 `examples/quickstart.json`，或跑 `node run.mjs --check`。
+
 拼多多推广投放 skill：默认只读/预览；支持账户概况、逐计划列表、计划详情、报表、诊断，以及显式确认后的新建/暂停/恢复/改预算/改 ROI/删除。
 
 ## 安装

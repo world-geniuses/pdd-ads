@@ -1,0 +1,9 @@
+{
+  "root": "<输出目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "storesConfig": "<stores.json>",
+  "mode": "account-overview",
+  "shops": [
+    "<店铺A>"
+  ]
+}

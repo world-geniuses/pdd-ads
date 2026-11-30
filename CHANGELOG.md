@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.33 — 2026-11-30
+
+- 新增 `stores.mjs`：`shops` 可只写店名，按 `storesConfig` / `PDD_STORES_CONFIG` / `~/.config/pdd/stores.json` / `<root>/_stores.json` 精确解析 profile；未知店名 exit 3。新增 `check.mjs` 与 `node run.mjs --check`；补 `examples/quickstart.json`。
+
 ## 0.4.32 — 2026-11-30
 
 - `run-batch.mjs` / `run-batch-delete.mjs` 配置读取去 BOM，缺文件/坏 JSON 单行提示 exit 2。主示例补 `ledgerRoot`。实测 BOM 批量配置进入 preflight。

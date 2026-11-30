@@ -4,9 +4,15 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
+import { resolveShops } from "./stores.mjs";
 import { resolveLedgerRoot, saveLedgerRoot } from "./product-ledger.mjs";
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,14);
+if (process.argv.includes("--check")) {
+  const checkArg = process.argv.slice(2).find((x) => x !== "--check" && !x.startsWith("--")) || "";
+  const { runCheck } = await import("./check.mjs");
+  process.exit(await runCheck(checkArg));
+}
 const CFG_PATH=process.argv[2];
 if(!CFG_PATH){console.error("用法: node run.mjs <config.json>");process.exit(2);}
 async function readConfig(file) {
@@ -29,7 +35,10 @@ try{if(CFG.ledgerRoot&&CFG.persistLedgerRoot!==false)saveLedgerRoot(LEDGER_ROOT)
 const RUN_ID=CFG.runId||"ads-"+stamp, RUN_DIR=ROOT+"/_runs/"+RUN_ID;
 const WRITE_MODES=["plan-create","plan-pause","plan-resume","plan-budget","plan-roi","plan-delete"];
 if(WRITE_MODES.includes(MODE)&&!LEDGER_ROOT){console.error("ledger_root_required: 写操作前请配置 ledgerRoot");process.exit(3);}
-const shops=(CFG.shops||[]).map(s=>typeof s==="string"?{shop:s}:s).filter(s=>s&&s.shop);
+let shops=(CFG.shops||[]).map(s=>typeof s==="string"?{shop:s}:s).filter(s=>s&&s.shop);
+const storeRes = await resolveShops(shops, { cfg: CFG, recordRoot: ROOT });
+shops = storeRes.shops;
+if (storeRes.unresolved.length) { console.error("stores_not_found: " + storeRes.unresolved.join(", ") + "；可用映射：" + (storeRes.mapping.map((x) => x.shop + " → " + x.profile).join("; ") || "无") + "；请配置 storesConfig 或 <root>/_stores.json"); process.exit(3); }
 if(!shops.length){console.error("shops_missing: config 需要 shops");process.exit(3);}
 await fs.mkdir(RUN_DIR,{recursive:true});
 const done=[];
