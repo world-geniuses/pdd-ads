@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.28 — 2026-11-30
+
+- 新增 `cleanup-self-test.mjs`：不打开商品页，只验证死锁回收、临时 space 创建/清理。
+
 ## 0.4.27 — 2026-11-30
 
 - 新增 `space.mjs`：list / clean / sweep；补 `references/concurrency-recovery.md`。
