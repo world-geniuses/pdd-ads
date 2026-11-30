@@ -61,7 +61,7 @@ for(let i=0;i<shops.length;i++){
 const report={runId:RUN_ID,mode:MODE,root:ROOT,stores:done};
 await fs.writeFile(RUN_DIR+"/report.json",JSON.stringify(report,null,1),"utf8");
 console.log("REPORT="+RUN_DIR+"/report.json");
-if(done.some(s=>["needs","needs_user_input","needs_user_action","needs_user_decision"].includes(s.status)))process.exit(4);
 if(done.some(s=>s.status==="failed"))process.exit(5);
 if(done.some(s=>s.status==="unknown"||s.status==="rate_limited"))process.exit(5);
 if(done.some(s=>s.status==="blocked"))process.exit(4);
+if(done.some(s=>["needs","needs_user_input","needs_user_action","needs_user_decision"].includes(s.status)))process.exit(4);

@@ -107,6 +107,7 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 - 创建推广只点「仅开启推广」，不开启「全店优选起量」。
 - 页面登录失效返回 `failed` / `login_required`，让用户登录后重跑。
 ## 退出码
+- 同批既有 failed 又有 needs 时，退出码按 failed=5 优先。
 
 | 码 | 含义 |
 |---|---|
