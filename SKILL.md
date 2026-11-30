@@ -57,6 +57,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 - 强杀/崩溃恢复：临时 space 登记到 `_runs/<batch>/job-N.space.json`；独立 watchdog 在父进程退出后清理；启动时清扫超过 `max(15min, jobTimeoutSec*2)` 的僵尸 space。
 - runner 商品锁记录 pid/host；同机活锁不会按时间误删，死锁立即回收。
 - 管理命令：`node space.mjs list|clean|sweep`；自测：`node cleanup-self-test.mjs [profile]`。
+- watchdog 自测：`node watchdog-self-test.mjs`；验证父进程强杀后清理请求正确，以及 `run.done` 时不误清理。
 - 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。
 
 ## 批量创建

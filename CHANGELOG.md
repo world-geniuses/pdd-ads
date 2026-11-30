@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.30 — 2026-11-30
+
+- 新增 `watchdog-self-test.mjs`：fake 父进程强杀和 `run.done` 两种场景，验证登记表读取、清理请求、`attempts=1`。实测 `ok:true`。
+
 ## 0.4.29 — 2026-11-30
 
 - 修复活锁误删：同机持有 PID 活着时不再按 TTL/年龄过期。run-concurrent 执行 jobTimeoutSec；超时杀进程树、清理登记 space、返回 job_timeout。实测 5 秒超时 5.9 秒返回 job_timeout，锁释放、无临时 space。
