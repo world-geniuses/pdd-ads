@@ -9,7 +9,7 @@ description: 拼多多多店铺「推广投放」操作版。打开 yingxiao.pin
 
 - Windows + ego-browser + Node.js
 - 店铺 profile 已登录
-- 配置 `shops`（shop + profile）
+- 配置 `shops`（可只写店铺名；也可显式 `{ shop, profile }`）
 
 ## 首次使用（30 秒）
 

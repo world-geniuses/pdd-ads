@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.35 — 2026-11-30
+
+- 新增 ego 存在性预检与 child `error` 兜底：假绝对路径/假裸命令都报 `ego_not_found` exit 3，不再 spawn ENOENT 堆栈。`storesConfig` 读取错误不再静默。SKILL 前置改为“可只写店铺名”。
+
 ## 0.4.34 — 2026-11-30
 
 - 退出码统一：同批既有 failed 又有 needs 时，failed=5 优先。

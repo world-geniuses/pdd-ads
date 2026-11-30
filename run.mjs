@@ -28,6 +28,7 @@ const HOME=os.homedir(), SELF_DIR=path.dirname(fileURLToPath(import.meta.url));
 const WORKER=path.join(SELF_DIR,"worker-ads.mjs").replaceAll("\\","/");
 function findEgo(){for(const c of [path.join(HOME,".local","share","ego","active_version_dir","ego-browser.exe"),path.join(HOME,".local","bin","ego-browser.exe")])if(existsSync(c))return c;return "ego-browser";}
 const EGO=String(CFG.ego||process.env.PDD_EGO_BROWSER||findEgo()).replaceAll("\\","/");
+if(/[\\/]/.test(EGO)&&!existsSync(EGO)){console.error("ego_not_found: "+EGO);process.exit(3);}
 const ROOT=String(CFG.root||process.env.PDD_ADS_ROOT||path.join(process.cwd(),"ads-output")).replaceAll("\\","/").replace(/\/$/,"");
 const MODE=String(CFG.mode||"account-overview");
 const LEDGER_ROOT=resolveLedgerRoot(CFG);
@@ -38,6 +39,9 @@ if(WRITE_MODES.includes(MODE)&&!LEDGER_ROOT){console.error("ledger_root_required
 let shops=(CFG.shops||[]).map(s=>typeof s==="string"?{shop:s}:s).filter(s=>s&&s.shop);
 const storeRes = await resolveShops(shops, { cfg: CFG, recordRoot: ROOT });
 shops = storeRes.shops;
+const explicitStoreErr = storeRes.errors.find((e) => e.explicit);
+if (explicitStoreErr) { console.error("stores_config_invalid: " + explicitStoreErr.path + " | " + explicitStoreErr.message); process.exit(3); }
+for (const e of storeRes.errors) if (!e.explicit) console.error("WARN storesConfig 读取失败: " + e.path + " | " + e.message);
 if (storeRes.unresolved.length) { console.error("stores_not_found: " + storeRes.unresolved.join(", ") + "；可用映射：" + (storeRes.mapping.map((x) => x.shop + " → " + x.profile).join("; ") || "无") + "；请配置 storesConfig 或 <root>/_stores.json"); process.exit(3); }
 if(!shops.length){console.error("shops_missing: config 需要 shops");process.exit(3);}
 await fs.mkdir(RUN_DIR,{recursive:true});
@@ -49,8 +53,11 @@ for(let i=0;i<shops.length;i++){
  await fs.writeFile(wrapper,"globalThis.__JOB = "+JSON.stringify(job)+";\nawait import('file:///"+WORKER+"');","utf8");
  const t0=Date.now();
  const child=spawn(EGO,["nodejs","-e","await import('file:///"+wrapper.replaceAll("\\","/")+"')"],{stdio:"ignore",windowsHide:true});
+ let spawnError=null;
+ child.on("error",(e)=>{spawnError=e;});
  const timer=setTimeout(()=>{try{child.kill();}catch{}},Number(CFG.jobTimeoutSec||180)*1000);
- await new Promise(r=>child.on("exit",r)); clearTimeout(timer);
+ await new Promise(r=>{child.on("exit",r);child.on("error",r);}); clearTimeout(timer);
+ if(spawnError){console.error("ego_not_found: "+EGO+" | "+spawnError.message);process.exit(3);}
  let result=null; for(let k=0;k<15&&!result;k++){try{result=JSON.parse(await fs.readFile(resultPath,"utf8"));}catch{await sleep(300);}}
  if(!result)result={status:"failed",error:"no_result_file"};
  const wallSec=Number(((Date.now()-t0)/1000).toFixed(1));
