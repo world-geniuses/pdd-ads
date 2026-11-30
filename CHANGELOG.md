@@ -1,8 +1,13 @@
 # Changelog
 
+## 0.4.42 — 2026-11-30
+
+- D5 `run-concurrent` BOM 正则改为 `﻿` 转义。
+- D3 `collectPlanRows` 末尾补采 2 轮，捞懒加载后的 adId。
+
 ## 0.4.41 — 2026-11-30
 
-- D1 建议档 ROI 取第二列（递增档）；D2 resolver 合并到 product-ledger，stores re-export；D3 adId 兜底 data-adid/文本/adIdUnavailable；D4 SKILL 补 degraded/ledger_root_required；D5 BOM 正则改 `﻿`；D6 补 perProfileLimit 轮询说明。
+- D1 建议档 ROI 取第二列（递增档）；D2 resolver 合并到 product-ledger，stores re-export；D3 adId 兜底 data-adid/文本/adIdUnavailable；D4 SKILL 补 degraded/ledger_root_required；D5 待办（0.4.42 完成）；D6 补 perProfileLimit 轮询说明。
 
 ## 0.4.40 — 2026-11-30
 

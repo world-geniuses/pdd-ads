@@ -185,17 +185,25 @@ async function findSwitchByScroll(pg,adId){
 }
 async function collectPlanRows(pg){
  const map=new Map();
- for(let i=0;i<30;i++){
-  const rows=await pg.evaluate(()=>{
+ const readRows=()=>pg.evaluate(()=>{
    const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
    const txt=e=>(e?String(e.innerText||e.textContent||"").replace(/\s+/g," ").trim():"");
    return [...document.querySelectorAll("tr,[role=row]")].filter(vis).map(tr=>({text:txt(tr),cells:[...tr.querySelectorAll("td,th")].map(txt),switchId:(tr.querySelector("[data-testid^=adStatusSwitch]")||{}).getAttribute?tr.querySelector("[data-testid^=adStatusSwitch]").getAttribute("data-testid"):null,dataAdId:tr.getAttribute("data-adid")||(tr.querySelector("[data-adid]")||{}).getAttribute?.("data-adid")||null})).filter(r=>/商品 ID：\d+/.test(r.text));
   });
+ for(let i=0;i<30;i++){
+  const rows=await readRows();
   let added=false;
   for(const r of rows){const id=(r.text.match(/商品 ID：(\d+)/)||[])[1];if(id&&!map.has(id)){map.set(id,r);added=true;}}
   await pg.evaluate(()=>{const rows=[...document.querySelectorAll("tr,[role=row]")].filter(e=>/商品 ID：\d+/.test(e.innerText||""));const last=rows[rows.length-1];if(last)last.scrollIntoView({block:"end"});window.scrollBy(0,700);});
   await pg.waitForTimeout(500);
   if(!added&&i>5)break;
+ }
+ for(let k=0;k<2;k++){
+  await pg.evaluate(()=>{const rows=[...document.querySelectorAll("tr,[role=row]")].filter(e=>/商品 ID：\d+/.test(e.innerText||""));const last=rows[rows.length-1];if(last)last.scrollIntoView({block:"end"});window.scrollBy(0,900);});
+  await pg.waitForTimeout(800);
+  const rows=await readRows();
+  const has=x=>!!(x&&(x.switchId||x.dataAdId));
+  for(const r of rows){const id=(r.text.match(/商品 ID：(\d+)/)||[])[1];if(!id)continue;const old=map.get(id);if(!old){map.set(id,r);continue;}if(!has(old)&&has(r))map.set(id,r);}
  }
  return [...map.values()];
 }
