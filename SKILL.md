@@ -54,6 +54,10 @@ page    = space 内的操作页；同一 space 的标签页不并发
 - `run-concurrent.mjs` 为每个 job 生成独立 `spaceName`，任务结束 `cleanupSpace:true` 关闭临时 space。
 - 同 profile 的 space/page 创建阶段按 profile 文件锁串行，创建完成后再并发执行；避免多个进程抢同一个 space。
 - 输出按 job 独立 `runId`/report 路径，batchId 含 PID，避免并发覆盖。
+- 强杀/崩溃恢复：临时 space 登记到 `_runs/<batch>/job-N.space.json`；独立 watchdog 在父进程退出后清理；启动时清扫超过 `max(15min, jobTimeoutSec*2)` 的僵尸 space。
+- runner 商品锁记录 pid/host；同机活锁不会按时间误删，死锁立即回收。
+- 管理命令：`node space.mjs list|clean|sweep`；自测：`node cleanup-self-test.mjs [profile]`。
+- 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。
 
 ## 批量创建
 
