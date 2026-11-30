@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.23 — 2026-11-30
+
+- 公开 CHANGELOG 脱敏：真实店铺/profile、商品 ID、adId、余额/花费替换为占位符。
+
 ## 0.4.22 — 2026-11-30
 
 - 修复同 profile 并发：`run-concurrent` 生成的独立 `spaceName` 现在真正被 `worker-ads.open()` 使用，不再抢同一个 `pdd-ads-main` space。
@@ -51,7 +55,7 @@
 ## 0.4.16 — 2026-11-28
 
 - space 改为按 profile hash 固定：一个 profile/店铺一个 pdd-ads-* space，不再共用 pdd-ads-main。
-- 实测店铺A独立读取：账户余额 <金额>、今日花费 62.06、推广中 9、暂停 3。
+- 实测店铺A独立读取：账户余额 <余额>、今日花费 <花费>、推广中 9、暂停 3。
 - 实测店铺A商品 <商品ID-C> dryRun：默认预算不限、默认 ROI 2.46、关闭极速起量范围 1~6.64。
 
 ## 0.4.15 — 2026-11-28
