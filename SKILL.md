@@ -105,6 +105,19 @@ node index.mjs add --shop <店铺> --goods-id <ID>[,<ID>...] [--goods-name "<商
 
 新商品第一次操作前可先建档；写成功后 `recordResult` 也会自动补索引。
 
+## 老链接发现（只读）
+
+索引/档案里没有的老链接，先只读反查店铺：
+
+```bash
+node discover-goods.mjs --goods-id <ID>[,<ID>...] --stores-config <stores.json>
+```
+
+- 只跑 `plan-list`，不写任何东西。
+- 输出 `found[]`：`shop/profile/adId/title/status/roi/budget`。
+- 未找到返回 `not_found` / exit 3，不猜店铺。
+- 找到后可再跑 `node index.mjs add --shop <店铺> --goods-id <ID>` 建档。
+
 ## 用法
 
 ```bash

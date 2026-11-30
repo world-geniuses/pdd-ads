@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.38 — 2026-11-30
+
+- 新增 `discover-goods.mjs`：只读跑 plan-list，按 goodsId 反查店铺/标题/adId/ROI；未找到 exit 3，不猜店。
+
 ## 0.4.37 — 2026-11-30
 
 - `--check` 支持 goodsIds-only 自动分店；`stores.mjs` 补 `resolveShopByGoodsId`；并发汇总已含前后值。
