@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.24 — 2026-11-30
+
+- 并发异常恢复：run-concurrent 为每个临时 space 写登记表；独立 watchdog 在父进程被强杀后按登记清理；启动时清扫超过 15 分钟的僵尸 space。实测 plan-create 20 秒 SIGTERM 强杀后无残留。
+
 ## 0.4.23 — 2026-11-30
 
 - 公开 CHANGELOG 脱敏：真实店铺/profile、商品 ID、adId、余额/花费替换为占位符。
