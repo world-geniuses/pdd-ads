@@ -24,8 +24,11 @@ git clone https://github.com/world-geniuses/pdd-ads.git ~/.agents/skills/pdd-ads
 node run.mjs config.json --brief          # plan-list 精简输出
 node run.mjs plan-roi.json                # 单条 ROI（预览/写）
 node run-batch-roi.mjs batch-roi.json     # 批量 ROI
+node run-concurrent.mjs config.json      # 多店铺/多 job 并发（同 profile 并发默认 ≤2）
 node index.mjs add --shop <店铺> --goods-id <ID>
 node discover-goods.mjs --goods-id <ID> --stores-config <stores.json>
 ```
 
 Windows 下建议用 `node` 读 `report.json`，不要用 PowerShell `Get-Content -Raw | ConvertFrom-Json`；配置文件避免 BOM（skill 会剥，但外部工具未必）。
+
+并发：读可按店并行；同 `profile` 默认最多 2 个 job（`perProfileLimit`，写操作建议保持 2），同 `goodsId` 商品锁串行。

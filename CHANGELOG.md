@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.46 — 2026-12-01
+
+- 文档：SKILL 并发段补参数表（concurrency/perProfileLimit/staggerMs/jobTimeoutSec/staleSpaceMinAgeMs/cleanupSpace）与读写并发建议；补 `run-batch-roi` 不透传 perProfileLimit、并发产物、`job_timeout` 退出码；README 补并发入口；补全 `run-concurrent` 示例。无代码逻辑变更。
+
 ## 0.4.45 — 2026-12-01
 
 - 新增 `check-ledger-sync.mjs`：比较 4 份 `product-ledger.mjs` 的 `withIndexLock` + `updateIndex` 签名，防未来同步漂移。

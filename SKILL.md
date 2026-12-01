@@ -54,6 +54,19 @@ space   = 并发单位，一个 job 一个 space
 page    = space 内的操作页；同一 space 的标签页不并发
 ```
 
+并发参数（`run-concurrent.mjs` 配置顶层，除注明的）：
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `concurrency` | `jobs.length`（不配=全开） | 全局同时跑的 job 数；同 profile 还受 `perProfileLimit` 限制 |
+| `perProfileLimit` | `2` | 同一 `profile` 同时最多几个 job（200ms 轮询等待；写操作建议保持 2）；`run-batch-roi` **不透传**此键 |
+| `staggerMs` | `2000`（`run-batch-roi` 传 `1500`） | 同 profile 第 n 个 job 启动前额外等待 `n × staggerMs` |
+| `jobTimeoutSec` | `0`（**不超时**）；`run.mjs` 串行 180；`run-batch-roi` 220 | 超时杀进程树、清理 space、返回 `job_timeout`（failed → exit 5）；**建议写操作显式设 220，读设 180** |
+| `staleSpaceMinAgeMs` | `max(15min, jobTimeoutSec×2)` | 启动扫僵尸 space 的年龄阈值 |
+| `cleanupSpace` | 固定 `true` | 任务结束删除临时 space，jobs 里写 false 无效 |
+
+并发建议：读操作（`plan-list` 等）可按店铺数并行；写操作同 profile ≤2、不同 profile 可并行；同 `goodsId` 靠商品锁串行（冲突等待上限 180s，超时 `goods_lock_timeout`）。
+
 - 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作避免同 profile 高并发；`perProfileLimit` 默认 2；遇到 `rate_limited` 不自动重试。
 - `perProfileLimit` 是 200ms 轮询实现，单批建议不超过 20 条 job。
 - 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
@@ -99,6 +112,7 @@ node run-batch-roi.mjs batch-roi.json
 - 按店铺分组，复用 `run-concurrent`，一 job 一 space。
 - `confirmWrite:false` 只打印 `preview`（分店、当前 ROI、stale），不启动浏览器，exit 3。
 - `confirmWrite:true` 才逐条写；返回 `requested/before/after/adId/status`。
+- 并发相关：批量脚本固定 `concurrency` 默认 2、`staggerMs` 1500、`jobTimeoutSec` 220；**不读取/不透传 `perProfileLimit`**（实际按默认 2 生效）。需要调同 profile 上限时，直接写 `run-concurrent.mjs` 配置或改 `run-batch-roi.mjs` 的 `outCfg`。
 
 ## 商品建档 / 索引
 
@@ -150,6 +164,8 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 
 `<root>/_runs/<runId>/<店铺>.json` + `report.json`；CLI 默认输出完整 `RESULT_JSON=`，不截断。plan-list 可加 `--brief`（或配置 `"brief":true`）只输出精简计划表。plan-list 的 `plans[]` 含逐计划全字段。
 
+`run-concurrent` 另产出：`_runs/concurrent-<stamp>-<pid>/concurrent-report.json`（`results[]` 含 `requested/before/after/message/wallSec`）与每 job 的 `_runs/<runId>/<shop>.json`；正常结束写 `run.done`；stdout 逐条 `CONCURRENT_ITEM=`、末尾 `CONCURRENT_REPORT=`。
+
 ## 安全边界
 
 - 默认只读/预览；创建、暂停、恢复、改预算、改 ROI、删除都必须显式确认。
@@ -169,6 +185,8 @@ report 额外给 `from`/`to`（YYYY-MM-DD）。plan-detail 可给 `goodsIds` 限
 | 5 | failed / unknown / rate_limited |
 
 `blocked` 不再当成功；`unknown` / `rate_limited` 按失败处理。
+
+`job_timeout` 按 `failed` 处理（exit 5）；`rate_limited` 不自动重试，需人工重跑。
 
 ## 多店铺约定
 

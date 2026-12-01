@@ -1,12 +1,26 @@
 {
   "root": "<输出目录>",
   "ledgerRoot": "<店铺运营日志>",
-  "concurrency": 2,
+  "concurrency": 3,
+  "perProfileLimit": 2,
+  "staggerMs": 2000,
+  "jobTimeoutSec": 220,
   "jobs": [
     {
       "shop": "<店铺A>",
       "profile": "<profile-A>",
-      "mode": "account-overview"
+      "mode": "plan-roi",
+      "goodsId": "<商品ID>",
+      "roi": 3.5,
+      "confirmWrite": false
+    },
+    {
+      "shop": "<店铺B>",
+      "profile": "<profile-B>",
+      "mode": "plan-roi",
+      "goodsId": "<商品ID>",
+      "roi": 3.5,
+      "confirmWrite": false
     }
   ]
 }
