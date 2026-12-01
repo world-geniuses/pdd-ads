@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.47 — 2026-12-01
+
+- 文档修正：`run-batch-roi` 实际已透传 `perProfileLimit`（默认 2，可设 4）；SKILL 不再写“不透传”。无代码逻辑变更。
+
+## 0.4.47 — 2026-12-01
+
+- `run-batch-roi` 透传 `perProfileLimit`（默认 2），批量 ROI 可调同 profile 并发上限；SKILL 参数表/批量段同步。
+- 文档清理：去掉并发段重复 bullet（perProfileLimit 默认值、jobTimeoutSec 生效），README 常用入口注释对齐。
+
 ## 0.4.46 — 2026-12-01
 
 - 文档：SKILL 并发段补参数表（concurrency/perProfileLimit/staggerMs/jobTimeoutSec/staleSpaceMinAgeMs/cleanupSpace）与读写并发建议；补 `run-batch-roi` 不透传 perProfileLimit、并发产物、`job_timeout` 退出码；README 补并发入口；补全 `run-concurrent` 示例。无代码逻辑变更。

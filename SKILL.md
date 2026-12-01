@@ -59,7 +59,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `concurrency` | `jobs.length`（不配=全开） | 全局同时跑的 job 数；同 profile 还受 `perProfileLimit` 限制 |
-| `perProfileLimit` | `2` | 同一 `profile` 同时最多几个 job（200ms 轮询等待；写操作建议保持 2）；`run-batch-roi` **不透传**此键 |
+| `perProfileLimit` | `2` | 同一 `profile` 同时最多几个 job（200ms 轮询等待；写操作建议保持 2）；`run-batch-roi` 默认 2，可透传 |
 | `staggerMs` | `2000`（`run-batch-roi` 传 `1500`） | 同 profile 第 n 个 job 启动前额外等待 `n × staggerMs` |
 | `jobTimeoutSec` | `0`（**不超时**）；`run.mjs` 串行 180；`run-batch-roi` 220 | 超时杀进程树、清理 space、返回 `job_timeout`（failed → exit 5）；**建议写操作显式设 220，读设 180** |
 | `staleSpaceMinAgeMs` | `max(15min, jobTimeoutSec×2)` | 启动扫僵尸 space 的年龄阈值 |
@@ -67,7 +67,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 
 并发建议：读操作（`plan-list` 等）可按店铺数并行；写操作同 profile ≤2、不同 profile 可并行；同 `goodsId` 靠商品锁串行（冲突等待上限 180s，超时 `goods_lock_timeout`）。
 
-- 同一个 profile 可以并发，但每个 job 必须独立 `space`。写操作避免同 profile 高并发；`perProfileLimit` 默认 2；遇到 `rate_limited` 不自动重试。
+- 同一个 profile 可以并发，但每个 job 必须独立 `space`；遇到 `rate_limited` 不自动重试（参数见上表）。
 - `perProfileLimit` 是 200ms 轮询实现，单批建议不超过 20 条 job。
 - 同一个 space 只跑一个 page/job；不要在一个 space 里开多个标签页并行操作。
 - 不同 profile 天然独立 space，也可以并发。
@@ -79,7 +79,7 @@ page    = space 内的操作页；同一 space 的标签页不并发
 - runner 商品锁记录 pid/host；同机活锁不会按时间误删，死锁立即回收。
 - 管理命令：`node space.mjs list|clean|sweep`；自测：`node cleanup-self-test.mjs [profile]`。
 - watchdog 自测：`node watchdog-self-test.mjs`；验证父进程强杀后清理请求正确，以及 `run.done` 时不误清理。
-- 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。
+- 超时/崩溃：见参数表与 `references/concurrency-recovery.md`；超时统一杀进程树、清理登记 space、返回 `job_timeout`。
 - 恢复细节见 [references/concurrency-recovery.md](references/concurrency-recovery.md)。
 
 ## 批量创建
@@ -112,7 +112,7 @@ node run-batch-roi.mjs batch-roi.json
 - 按店铺分组，复用 `run-concurrent`，一 job 一 space。
 - `confirmWrite:false` 只打印 `preview`（分店、当前 ROI、stale），不启动浏览器，exit 3。
 - `confirmWrite:true` 才逐条写；返回 `requested/before/after/adId/status`。
-- 并发相关：批量脚本固定 `concurrency` 默认 2、`staggerMs` 1500、`jobTimeoutSec` 220；**不读取/不透传 `perProfileLimit`**（实际按默认 2 生效）。需要调同 profile 上限时，直接写 `run-concurrent.mjs` 配置或改 `run-batch-roi.mjs` 的 `outCfg`。
+- 并发相关：批量脚本 `concurrency` 默认 2、`staggerMs` 1500、`jobTimeoutSec` 220、`perProfileLimit` 默认 2（可透传）；需要调整时在 batch 配置里写同名字段，或直接用 `run-concurrent.mjs`。
 
 ## 商品建档 / 索引
 
