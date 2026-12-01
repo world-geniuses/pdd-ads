@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.45 — 2026-12-01
+
+- 新增 `check-ledger-sync.mjs`：比较 4 份 `product-ledger.mjs` 的 `withIndexLock` + `updateIndex` 签名，防未来同步漂移。
+- CHANGELOG 字面 BOM 改为 `﻿` 文本。
+
 ## 0.4.44 — 2026-12-01
 
 - E1 补强：`plan-roi` 范围探测为空时取消并重开 ROI 弹窗再读一次；T5 连跑 5 次 `validRange` 均为 `{min:1,max:100}`。
