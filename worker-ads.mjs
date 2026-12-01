@@ -366,9 +366,20 @@ try{
   const opened=await page.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},JOB.goodsId);
   if(!opened)throw new Error("roi_editor_not_found");
   await page.waitForTimeout(1500);
-  const roiEditor = await readRoi(page, hit0.roi).catch(() => null);
-  const rmin = roiEditor && roiEditor.validRange ? roiEditor.validRange.min : null;
-  const rmax = roiEditor && roiEditor.validRange ? roiEditor.validRange.max : null;
+  let roiEditor = await readRoi(page, hit0.roi).catch(() => null);
+  let rmin = roiEditor && roiEditor.validRange ? roiEditor.validRange.min : null;
+  let rmax = roiEditor && roiEditor.validRange ? roiEditor.validRange.max : null;
+  if (!roiEditor || (rmin == null && rmax == null)) {
+    await page.evaluate(()=>{const t=x=>String(x.innerText||x.textContent||"").trim();const b=[...document.querySelectorAll("button")].filter(x=>x.offsetParent&&t(x)==="取消").pop();if(b)b.click();});
+    await page.waitForTimeout(800);
+    const reopened=await page.evaluate((gid)=>{const el=[...document.querySelectorAll('[data-testid^="editBid_"]')].filter(x=>x.offsetParent&&String(x.getAttribute("data-testid")||"").includes(gid)).pop();if(el){el.click();return true;}return false;},JOB.goodsId);
+    if (reopened) {
+      await page.waitForTimeout(1500);
+      roiEditor = await readRoi(page, hit0.roi).catch(() => null);
+      rmin = roiEditor && roiEditor.validRange ? roiEditor.validRange.min : null;
+      rmax = roiEditor && roiEditor.validRange ? roiEditor.validRange.max : null;
+    }
+  }
   const outOfRange = (rmin != null && Number(JOB.roi) < rmin) || (rmax != null && Number(JOB.roi) > rmax);
   const rangeInfo = { validRange: { min: rmin, max: rmax }, rangeUnavailable: !roiEditor || (rmin == null && rmax == null) };
   if (outOfRange) {

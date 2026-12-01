@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.44 — 2026-12-01
+
+- E1 补强：`plan-roi` 范围探测为空时取消并重开 ROI 弹窗再读一次；T5 连跑 5 次 `validRange` 均为 `{min:1,max:100}`。
+
 ## 0.4.43 — 2026-11-30
 
 - E1 `readRoi` 范围探测改条件轮询 + 低/高分别重试；`rangeUnavailable` 按 min/max 判断；`validRange` 可从 rawText 兜底解析。
